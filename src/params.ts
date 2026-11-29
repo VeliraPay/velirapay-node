@@ -48,10 +48,27 @@ export interface PageParams {
     per_page?: number;
 }
 
+/** A billing address. Every key is optional, but country is required whenever another one is given. */
+export interface AddressParams {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    postal_code?: string | null;
+    /** A state, county or region; where the country's list knows it, a code such as "TX". */
+    state?: string | null;
+    /** An ISO 3166 two-letter code. */
+    country?: string | null;
+}
+
 /** What you know about the customer paying a charge. */
 export interface CustomerParams {
     email?: string | null;
     name?: string | null;
+    business_name?: string | null;
+    /** A tax or VAT number; a European VAT number is kept in capitals with no separators, such as "DE123456789". */
+    tax_id?: string | null;
+    /** The customer's billing address. */
+    address?: AddressParams | null;
     /** The customer's own IP address, not your server's. */
     ip_address?: string | null;
     user_agent?: string | null;
@@ -143,6 +160,13 @@ export interface InvoiceCreateParams {
     customer_name?: string | null;
     /** Where the invoice and the receipt are emailed; required with send_email, and an invoice without one cannot be sent or reminded. */
     customer_email?: string | null;
+    customer_business_name?: string | null;
+    /** A tax or VAT number; a European VAT number is kept in capitals with no separators, such as "DE123456789". */
+    customer_tax_id?: string | null;
+    /** The customer's billing address; country is required whenever another key is given. */
+    customer_address?: AddressParams | null;
+    /** Ask the customer for their billing details on the invoice's page. */
+    collect_billing_details?: boolean;
     currency: OrString<Currency>;
     /** A single total, instead of items. */
     amount?: Amount;
@@ -208,6 +232,8 @@ export interface PaymentLinkCreateParams {
     cancel_url?: string | null;
     collect_name?: boolean;
     require_email?: boolean;
+    /** Ask the customer for a business name, a tax or VAT number and a billing address at checkout. */
+    collect_billing_details?: boolean;
     success_message?: string | null;
     /** Up to ten questions; on update, they replace every question the link asks. */
     custom_fields?: CheckoutQuestionParams[];

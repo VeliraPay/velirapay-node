@@ -70,6 +70,9 @@ export class PaymentLink extends ApiResource {
     /** Whether the checkout requires the customer's email address. */
     readonly requireEmail: boolean;
 
+    /** Whether the checkout asks the customer for their billing details: a business name, a tax or VAT number and a billing address. */
+    readonly collectBillingDetails: boolean;
+
     /** The questions the checkout asks. */
     readonly customFields: CheckoutQuestion[];
 
@@ -115,6 +118,7 @@ export class PaymentLink extends ApiResource {
         this.cancelUrl = nullableString(attributes, 'cancel_url');
         this.collectName = bool(attributes, 'collect_name');
         this.requireEmail = bool(attributes, 'require_email');
+        this.collectBillingDetails = bool(attributes, 'collect_billing_details');
         this.customFields = records(attributes, 'custom_fields').map((field) => ({
             label: string(field, 'label'),
             type: string(field, 'type', QuestionType.Text),

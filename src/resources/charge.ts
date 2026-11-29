@@ -1,5 +1,6 @@
 import { ChargeStatus, QuestionType, type Asset, type Currency, type OrString } from '../enums.ts';
-import { ApiResource, bool, date, int, isRecord, map, nullableInt, nullableString, objects, records, reference, string, type Attributes } from './api-resource.ts';
+import { Address } from './account.ts';
+import { ApiResource, bool, date, int, isRecord, map, nullableInt, nullableString, object, objects, records, reference, string, type Attributes } from './api-resource.ts';
 
 /** One entry of a charge's history. */
 export interface ChargeTimelineEntry {
@@ -259,6 +260,15 @@ export class Customer extends ApiResource {
     /** The customer's name. */
     readonly name: string | null;
 
+    /** The customer's business name, when they gave one. */
+    readonly businessName: string | null;
+
+    /** The customer's tax or VAT number, when they gave one; a European VAT number comes back in capitals with no separators and its country prefix, such as "DE123456789". */
+    readonly taxId: string | null;
+
+    /** The customer's billing address, or null when none was given. */
+    readonly address: Address | null;
+
     /** The IP address the customer paid from, recorded by the checkout or passed when the charge was created. */
     readonly ipAddress: string | null;
 
@@ -291,6 +301,9 @@ export class Customer extends ApiResource {
 
         this.email = nullableString(attributes, 'email');
         this.name = nullableString(attributes, 'name');
+        this.businessName = nullableString(attributes, 'business_name');
+        this.taxId = nullableString(attributes, 'tax_id');
+        this.address = object(attributes, 'address', (address) => new Address(address));
         this.ipAddress = nullableString(attributes, 'ip_address');
         this.ipCountry = nullableString(attributes, 'ip_country');
         this.ipAsn = nullableInt(attributes, 'ip_asn');

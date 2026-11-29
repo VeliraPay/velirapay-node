@@ -2,6 +2,13 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Billing details: a customer's business name, tax or VAT number and billing address. `charge.customer`, in the API's answers and in every webhook's `data.charge.customer`, gains `businessName`, `taxId` and `address`, read after `name`: `address` is an `Address` (the class `account.business.address` uses, with `line1`, `line2`, `city`, `postalCode`, `state` and `country`) or `null` when none was given, `country` is an ISO 3166 two-letter code in capitals, `state` a code such as `TX` where the country's list knows it, and a European VAT number comes back in capitals with no separators and its country prefix, such as `DE123456789`. The `customer` parameter of `charges.create()` takes `business_name`, `tax_id` and `address` (typed as `AddressParams`, where `country` is required whenever another part is given).
+- `paymentLinks.create()` and `update()` take `collect_billing_details`, and `link.collectBillingDetails` reads it: the link's checkout then asks the customer for their billing details.
+- `invoice` gains `customerBusinessName`, `customerTaxId`, `customerAddress` (an `Address` or `null`) and `collectBillingDetails`, in the API's answers and in `invoice.*` webhooks, and `invoices.create()` takes `customer_business_name`, `customer_tax_id`, `customer_address` and `collect_billing_details`. Invoices have no update call.
+- `Customer`, `Invoice` and `PaymentLink` have new properties, so code building one itself needs them. Everything else is unchanged.
+
 ## 0.2.10 - 2026-11-28
 
 - `RefundRequest` gains `detectedTxid`, the transfer the chain shows at the customer's address. A refund request no longer records a transfer it found by its amount alone, since others may pay that address too: while `txid` is null, `detectedTxid` names one that fits and the status stays `awaiting_transfer` until you give it to `markRefundSent()`. `txid` is now only the hash you gave.

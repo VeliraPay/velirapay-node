@@ -49,6 +49,30 @@ test('an invoice that names its customer by a username alone is created without 
     assert.equal(invoice.customerEmail, null);
 });
 
+test("an invoice's billing details are sent, and read as null and false when it has none", async () => {
+    const http = new MockFetch().json({ data: fixture('invoice') }, 201);
+    const sent = {
+        customer_name: 'Grace Hopper',
+        customer_business_name: 'Hopper Computing',
+        customer_tax_id: 'DE123456789',
+        customer_address: { line1: '1 Infinite Loop', city: 'Austin', postal_code: '78701', state: 'TX', country: 'US' },
+        collect_billing_details: true,
+        currency: 'USD',
+        amount: '99.99',
+    };
+
+    await client(http).invoices.create(sent);
+
+    assert.deepEqual(await body(http.lastRequest()), sent);
+
+    const bare = new Invoice({ ...fixture('invoice'), customer_business_name: null, customer_tax_id: null, customer_address: null, collect_billing_details: false });
+
+    assert.equal(bare.customerBusinessName, null);
+    assert.equal(bare.customerTaxId, null);
+    assert.equal(bare.customerAddress, null);
+    assert.equal(bare.collectBillingDetails, false);
+});
+
 test('an invoice is created with tax on its lines and a discount, numbers sent as decimal strings', async () => {
     const http = new MockFetch().json({ data: fixture('invoice') }, 201).json({ data: fixture('invoice') }, 201);
     const velirapay = client(http);
@@ -141,6 +165,12 @@ test('an invoice is read into typed properties', async () => {
     assert.equal(invoice.overdue, false);
     assert.equal(invoice.customerName, 'Grace Hopper');
     assert.equal(invoice.customerEmail, 'grace@example.com');
+    assert.equal(invoice.customerBusinessName, 'Hopper Computing');
+    assert.equal(invoice.customerTaxId, 'DE123456789');
+    assert.equal(invoice.customerAddress?.line1, '1 Infinite Loop');
+    assert.equal(invoice.customerAddress?.postalCode, '78701');
+    assert.equal(invoice.customerAddress?.country, 'US');
+    assert.equal(invoice.collectBillingDetails, true);
     assert.equal(invoice.memo, 'Thanks for your business.');
     assert.equal(invoice.amount, '1250.00');
     assert.equal(invoice.items.length, 2);

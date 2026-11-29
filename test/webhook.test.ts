@@ -51,6 +51,10 @@ test('a signed charge delivery is verified and parsed', () => {
     assert.equal(charge.customer.ipAsn, 24940);
     assert.equal(charge.customer.ipNetwork, 'Hetzner Online GmbH');
     assert.equal(charge.customer.email, 'ada@example.com');
+    assert.equal(charge.customer.businessName, 'Analytical Engines Ltd');
+    assert.equal(charge.customer.taxId, 'DE123456789');
+    assert.equal(charge.customer.address?.city, 'Austin');
+    assert.equal(charge.customer.address?.country, 'US');
     assert.deepEqual(charge.customer.metadata, {});
     assert.deepEqual(charge.customFields, [{ label: 'Country', value: 'GB', type: 'country' }]);
     assert.deepEqual(charge.metadata, { order_id: '1042' });
@@ -187,6 +191,10 @@ test('a signed invoice delivery is parsed', () => {
     assert.equal(invoice.documentUrl, 'https://velirapay.com/i/w7c2h5j9d3kx/document');
     assert.equal(invoice.successUrl, 'https://example.com/orders/1042');
     assert.equal(invoice.cancelUrl, null);
+    assert.equal(invoice.customerBusinessName, 'Hopper Computing');
+    assert.equal(invoice.customerTaxId, 'DE123456789');
+    assert.equal(invoice.customerAddress?.state, 'TX');
+    assert.equal(invoice.collectBillingDetails, true);
     assert.equal(invoice.successMessage, 'Thanks, Grace. Your hosting is renewed.');
     assert.deepEqual(invoice.charges.map((charge) => charge.id), ['m2q7w4e9r1ty', 'z8x6c4v2b0nm']);
     assert.equal(invoice.charges[0]?.acceptedAt, null);

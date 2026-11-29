@@ -109,6 +109,14 @@ test('a charge is read into typed properties', async () => {
     assert.equal(charge.customerName, 'Ada Lovelace');
     assert.equal(charge.customer.email, 'ada@example.com');
     assert.equal(charge.customer.name, 'Ada Lovelace');
+    assert.equal(charge.customer.businessName, 'Analytical Engines Ltd');
+    assert.equal(charge.customer.taxId, 'DE123456789');
+    assert.equal(charge.customer.address?.line1, '1 Infinite Loop');
+    assert.equal(charge.customer.address?.line2, null);
+    assert.equal(charge.customer.address?.city, 'Austin');
+    assert.equal(charge.customer.address?.postalCode, '78701');
+    assert.equal(charge.customer.address?.state, 'TX');
+    assert.equal(charge.customer.address?.country, 'US');
     assert.equal(charge.customer.ipAddress, '203.0.113.7');
     assert.equal(charge.customer.ipCountry, 'GB');
     assert.equal(charge.customer.ipAsn, 2856);
@@ -225,6 +233,27 @@ test("the customer's details are sent with a new charge", async () => {
     assert.deepEqual((await body(http.lastRequest()) as Record<string, unknown>)['customer'], customer);
 });
 
+test("the customer's business name, tax ID and billing address are sent with a new charge, and null ones read as null", async () => {
+    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const customer = {
+        email: 'ada@example.com',
+        business_name: 'Analytical Engines Ltd',
+        tax_id: 'DE123456789',
+        address: { line1: '1 Infinite Loop', city: 'Austin', postal_code: '78701', state: 'TX', country: 'US' },
+    };
+
+    await client(http).charges.create({ asset: 'BTC', amount: '150.00', currency: 'EUR', customer });
+
+    assert.deepEqual((await body(http.lastRequest()) as Record<string, unknown>)['customer'], customer);
+
+    const { address: _address, ...bare } = fixture('charge')['customer'] as Record<string, unknown>;
+    const plain = new Charge({ ...fixture('charge'), customer: { ...bare, business_name: null, tax_id: null, address: null } });
+
+    assert.equal(plain.customer.businessName, null);
+    assert.equal(plain.customer.taxId, null);
+    assert.equal(plain.customer.address, null);
+});
+
 test('a coupon is applied to a new charge', async () => {
     const http = new MockFetch().json({ data: { ...fixture('charge'), fiat_amount: '135.00', coupon: 'SPRING10', discount_amount: '15.00' } }, 201);
 
@@ -245,6 +274,9 @@ test('a charge sent without a customer object takes it from the older fields', a
     assert.equal(charge.customer.email, 'ada@example.com');
     assert.equal(charge.customer.name, 'Ada Lovelace');
     assert.equal(charge.customer.ipAddress, null);
+    assert.equal(charge.customer.businessName, null);
+    assert.equal(charge.customer.taxId, null);
+    assert.equal(charge.customer.address, null);
     assert.deepEqual(charge.customer.metadata, {});
     assert.equal(new Charge({ customer_email: 'ada@example.com' }).customer.email, 'ada@example.com');
 });

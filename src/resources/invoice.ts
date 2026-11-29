@@ -1,5 +1,6 @@
 import { InvoiceStatus, type Asset, type ChargeStatus, type Currency, type OrString } from '../enums.ts';
-import { ApiResource, date, nullableBool, nullableString, objects, records, string, type Attributes } from './api-resource.ts';
+import { Address } from './account.ts';
+import { ApiResource, bool, date, nullableBool, nullableString, object, objects, records, string, type Attributes } from './api-resource.ts';
 
 /** A charge made to pay an invoice, one per coin the customer tried. */
 export interface InvoiceCharge {
@@ -31,6 +32,18 @@ export class Invoice extends ApiResource {
 
     /** The customer's email address, or null when the invoice was given only their name: it can then not be sent or reminded. */
     readonly customerEmail: string | null;
+
+    /** The customer's business name, or null when none was given. */
+    readonly customerBusinessName: string | null;
+
+    /** The customer's tax or VAT number, or null when none was given; a European VAT number is in capitals with no separators and its country prefix, such as "DE123456789". */
+    readonly customerTaxId: string | null;
+
+    /** The customer's billing address, or null when none was given. */
+    readonly customerAddress: Address | null;
+
+    /** Whether the invoice's page asks the customer for their billing details. */
+    readonly collectBillingDetails: boolean;
 
     /** A note shown on the invoice. */
     readonly memo: string | null;
@@ -104,6 +117,10 @@ export class Invoice extends ApiResource {
         this.overdue = nullableBool(attributes, 'overdue');
         this.customerName = nullableString(attributes, 'customer_name');
         this.customerEmail = nullableString(attributes, 'customer_email');
+        this.customerBusinessName = nullableString(attributes, 'customer_business_name');
+        this.customerTaxId = nullableString(attributes, 'customer_tax_id');
+        this.customerAddress = object(attributes, 'customer_address', (address) => new Address(address));
+        this.collectBillingDetails = bool(attributes, 'collect_billing_details');
         this.memo = nullableString(attributes, 'memo');
         this.amount = string(attributes, 'amount', '0');
         this.currency = string(attributes, 'currency');

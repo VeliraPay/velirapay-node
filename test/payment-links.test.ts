@@ -97,6 +97,7 @@ test('a payment link is read into typed properties', async () => {
     assert.equal(link.successUrl, 'https://example.com/thanks');
     assert.equal(link.collectName, true);
     assert.equal(link.requireEmail, false);
+    assert.equal(link.collectBillingDetails, true);
     assert.deepEqual(link.customFields, [
         { label: 'Message', type: 'textarea', required: false, placeholder: 'Say something nice', help: null, options: null, min: null, max: '500', pattern: null, patternHint: null },
         { label: 'Plan', type: 'select', required: true, placeholder: null, help: 'You can change it later.', options: ['Monthly', 'Yearly'], min: null, max: null, pattern: null, patternHint: null },
@@ -120,6 +121,20 @@ test('a payment link is updated, with null sent as is', async () => {
     assert.equal(pathOf(request), '/v1/payment-links/p4n8r2t6y1ua');
     assert.deepEqual(await body(request), { title: 'Coffee', accepted_assets: null });
     assert.equal(link.title, 'Coffee');
+});
+
+test('a payment link asks for billing details when told to, and reads false without them', async () => {
+    const http = new MockFetch().json({ data: fixture('payment_link') }, 201).json({ data: fixture('payment_link') });
+    const velirapay = client(http);
+
+    await velirapay.paymentLinks.create({ title: 'Pro plan', pricing_type: PricingType.Fixed, currency: 'USD', amount: '10.00', collect_billing_details: true });
+    assert.equal(((await body(http.lastRequest())) as Record<string, unknown>)['collect_billing_details'], true);
+
+    await velirapay.paymentLinks.update('p4n8r2t6y1ua', { collect_billing_details: false });
+    assert.deepEqual(await body(http.lastRequest()), { collect_billing_details: false });
+
+    const { collect_billing_details: _collect, ...older } = fixture('payment_link');
+    assert.equal(new PaymentLink(older).collectBillingDetails, false);
 });
 
 test('a payment link is archived and restored', async () => {
