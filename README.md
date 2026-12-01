@@ -329,7 +329,7 @@ order.expiresAt;      // a Date, or null for an invoice that stays open until it
 order.successMessage; // what the customer is told once they have paid, or null for your account's own message
 ```
 
-Once `expires_at` has passed, the invoice takes no new payments, though one the customer already started can still be finished in its coin. An invoice still unpaid once nothing is under way is voided on its own, with `invoice.voided`. Fulfil the order on `invoice.paid`, or on `charge.paid`, whose `charge.invoice` names the invoice.
+Once `expires_at` has passed, the invoice takes no new payments, though one the customer already started can still be finished in its coin. An invoice still unpaid once nothing is under way is voided on its own, with `invoice.voided`. Fulfil the order on `invoice.paid`, or on `charge.paid`, whose `charge.invoice` names the invoice. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 
 An invoice can only be emailed with an address: `create()` with `send_email` but no `customer_email` throws a `ValidationError` on `customer_email` and creates nothing, and so does `send()` for an invoice that has none. `send()` throws a `ConflictError` once the invoice is no longer open or has expired.
 
@@ -540,7 +540,9 @@ app.post('/webhooks/velirapay', express.raw({ type: 'application/json' }), (req,
         // A charge made without metadata, such as one from a payment link, has no order_id.
         const orderId = event.charge.metadata['order_id'];
 
-        if (typeof orderId === 'string') {
+        if (event.charge.acceptedAt !== null) {
+            // You accepted a short or late payment as paid, perhaps only to refund it: hold the order for a person to decide.
+        } else if (typeof orderId === 'string') {
             // Fulfil the order, once per key.
         }
     }
@@ -549,7 +551,7 @@ app.post('/webhooks/velirapay', express.raw({ type: 'application/json' }), (req,
 });
 ```
 
-The receiver answers challenges and skips dashboard samples and test-mode events. It returns 503 for live events until you check the expected charge, amount and currency and safely store the event with its deduplication key; only then replace that response with a 2xx. Before fulfilling, also make sure the charge is the one you saved for the order and that its `acceptedAt` is null: a short or late payment you accepted as paid in the dashboard, perhaps only to refund it, is yours to decide on. A delivery first made before 24 November 2026 has no such field, so read the charge from the API when it is missing. Use a separate test-order path when testing your integration.
+The receiver answers challenges and skips dashboard samples and test-mode events. It returns 503 for live events until you check the expected charge, amount and currency and safely store the event with its deduplication key; only then replace that response with a 2xx. Before fulfilling, also make sure the charge is the one you saved for the order and that its `acceptedAt` is null. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide. A delivery first made before 25 November 2026 may have no such field, which `acceptedAt` reads as null too, so read the charge from the API when `event.createdAt` is earlier than that. Use a separate test-order path when testing your integration.
 
 Where a framework hands you a Fetch API `Request`, as Next.js route handlers do, `await Webhook.constructEventFromRequest(request, secret)` reads the body and the header itself.
 
@@ -561,7 +563,7 @@ Some things to know:
 - **Answer quickly.** A delivery counts as delivered when your endpoint answers with a 2xx status within 15 seconds, so queue slow work. Redirects are not followed, so a 3xx counts as a failure: give the endpoint's final URL.
 - **Failed deliveries are retried.** A delivery is tried 14 times over about 3 days: after 1 minute, 5 minutes, 30 minutes, 1 hour, 2 hours, 4 hours and 8 hours, then every 10 hours. When one runs out of tries, the account's owners and admins are emailed, at most once a day per endpoint, and an endpoint whose last 15 deliveries all failed is switched off until it is switched back on. While it is off it receives nothing, and switching it back on does not send what it missed; `webhookEndpoints.retryDelivery()` sends one again.
 - **Skip duplicates by event.** A retried delivery keeps its id (`event.id`, also the `X-VeliraPay-Delivery` header), but each endpoint gets its own copy of an event under its own id. `event.eventId` is the same on every copy and is the event's id in [`events.retrieve()`](#events), so `event.eventId ?? event.id` is the key to remember.
-- **Fulfil once.** A paid invoice sends both `charge.paid`, for the charge that paid it, and `invoice.paid`. Fulfil on one of them.
+- **Fulfil once.** A paid invoice sends both `charge.paid`, for the charge that paid it, and `invoice.paid`. Fulfil on one of them. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 - **Deliveries can arrive out of order.** When the order matters, fetch the current state, such as with `velirapay.charges.retrieve(event.charge.id)` once `event.charge` is not `null`, rather than trusting the payload.
 - **Test deliveries.** The dashboard's "Send test event" button and `webhookEndpoints.test()` send a sample `charge.paid` with `event.test` set to `true` and no `eventId`. Its charge is a made-up sample without many of a real one's fields, such as `transactions` and `customer`. An endpoint added in test mode receives the test-mode events, whose `event.mode` is `"test"`.
 

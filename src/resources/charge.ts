@@ -228,7 +228,7 @@ export class Charge extends ApiResource {
         return this.status === ChargeStatus.Underpaid;
     }
 
-    /** Whether the charge is paid in full and confirmed. */
+    /** Whether the charge is paid: its confirmed payment covered it, or you accepted a short or late payment, which sets acceptedAt. */
     isPaid(): boolean {
         return this.status === ChargeStatus.Paid;
     }
