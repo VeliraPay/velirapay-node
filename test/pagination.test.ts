@@ -4,7 +4,7 @@ import { Charge } from '../src/index.ts';
 import { client, fixture, listResponse, MockFetch, queryOf } from './support.ts';
 
 test('the iterator walks every page and skips objects it already gave', async () => {
-    const [first, second, third] = ['charge000001', 'charge000002', 'charge000003'].map((id) => ({ ...fixture('charge'), id }));
+    const [first, second, third] = ['charge000001', 'charge000002', 'charge000003'].map((id) => ({ ...fixture('legacy_charge'), id }));
     const http = new MockFetch()
         .json(listResponse([first, second], { currentPage: 1, lastPage: 2, perPage: 2, total: 4 }))
         .json(listResponse([second, third], { currentPage: 2, lastPage: 2, perPage: 2, total: 4 }));
@@ -23,8 +23,8 @@ test('the iterator walks every page and skips objects it already gave', async ()
 
 test('a page is walked with for of, and fetches the next one', async () => {
     const http = new MockFetch()
-        .json(listResponse([fixture('charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }))
-        .json(listResponse([{ ...fixture('charge'), id: 'charge000002' }], { currentPage: 2, lastPage: 2, perPage: 1, total: 2 }));
+        .json(listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }))
+        .json(listResponse([{ ...fixture('legacy_charge'), id: 'charge000002' }], { currentPage: 2, lastPage: 2, perPage: 1, total: 2 }));
 
     const page = await client(http).charges.list({ per_page: 1 });
 
@@ -41,8 +41,8 @@ test('a page is walked with for of, and fetches the next one', async () => {
 
 test('each page keeps the meta of its own answer', async () => {
     const http = new MockFetch()
-        .json({ ...listResponse([fixture('charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }), meta: { current_page: 1, last_page: 2, per_page: 1, total: 2, mode: 'test' } })
-        .json(listResponse([{ ...fixture('charge'), id: 'charge000002' }], { currentPage: 2, lastPage: 2, perPage: 1, total: 2 }));
+        .json({ ...listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }), meta: { current_page: 1, last_page: 2, per_page: 1, total: 2, mode: 'test' } })
+        .json(listResponse([{ ...fixture('legacy_charge'), id: 'charge000002' }], { currentPage: 2, lastPage: 2, perPage: 1, total: 2 }));
 
     const first = await client(http).charges.list({ per_page: 1 });
     const second = await first.nextPage();
@@ -55,7 +55,7 @@ test('each page keeps the meta of its own answer', async () => {
 });
 
 test('the last page has no next page', async () => {
-    const http = new MockFetch().json(listResponse([fixture('charge')]));
+    const http = new MockFetch().json(listResponse([fixture('legacy_charge')]));
 
     const page = await client(http).charges.list();
 
@@ -66,8 +66,8 @@ test('the last page has no next page', async () => {
 
 test('the iterator stops on a page that does not move forward', async () => {
     const http = new MockFetch()
-        .json(listResponse([fixture('charge')], { currentPage: 1, lastPage: 3 }))
-        .json(listResponse([{ ...fixture('charge'), id: 'charge000002' }], { currentPage: 1, lastPage: 3 }));
+        .json(listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 3 }))
+        .json(listResponse([{ ...fixture('legacy_charge'), id: 'charge000002' }], { currentPage: 1, lastPage: 3 }));
 
     const ids: string[] = [];
 

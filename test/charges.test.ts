@@ -4,7 +4,7 @@ import { Asset, Charge, ChargeStatus, InvalidArgumentError } from '../src/index.
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('a charge is created', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
 
     const charge = await client(http).charges.create({
         asset: Asset.BTC,
@@ -24,7 +24,7 @@ test('a charge is created', async () => {
 });
 
 test('a charge is created with everything already known', async () => {
-    const http = new MockFetch().json({ data: { ...fixture('charge'), success_url: 'https://example.com/orders/1042', cancel_url: 'https://example.com/cart', success_message: 'Thank you.' } }, 201);
+    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), success_url: 'https://example.com/orders/1042', cancel_url: 'https://example.com/cart', success_message: 'Thank you.' } }, 201);
 
     const charge = await client(http).charges.create({
         asset: 'BTC',
@@ -49,27 +49,27 @@ test('a charge can be emailed, accepted and paid by simulation', async () => {
     const http = new MockFetch();
     const velirapay = client(http);
 
-    http.json({ data: fixture('charge') });
+    http.json({ data: fixture('legacy_charge') });
     await velirapay.charges.send('k3v9x2m7q8wz');
     assert.equal(http.lastRequest().method, 'POST');
     assert.equal(pathOf(http.lastRequest()), '/v1/charges/k3v9x2m7q8wz/send');
 
-    http.json({ data: fixture('charge') });
+    http.json({ data: fixture('legacy_charge') });
     await velirapay.charges.accept('k3v9x2m7q8wz');
     assert.equal(pathOf(http.lastRequest()), '/v1/charges/k3v9x2m7q8wz/accept');
 
-    http.json({ data: fixture('charge') });
+    http.json({ data: fixture('legacy_charge') });
     await velirapay.charges.simulate('k3v9x2m7q8wz');
     assert.equal(pathOf(http.lastRequest()), '/v1/charges/k3v9x2m7q8wz/simulate');
     assert.equal(await http.lastRequest().text(), '');
 
-    http.json({ data: fixture('charge') });
+    http.json({ data: fixture('legacy_charge') });
     await velirapay.charges.simulate('k3v9x2m7q8wz', { amount: '0.001' });
     assert.deepEqual(await body(http.lastRequest()), { amount: '0.001' });
 });
 
 test('a charge is read into typed properties', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') });
+    const http = new MockFetch().json({ data: fixture('legacy_charge') });
 
     const charge = await client(http).charges.retrieve('k3v9x2m7q8wz');
 
@@ -141,9 +141,9 @@ test('a charge is read into typed properties', async () => {
 
 test('the charges the API answers with are typed with their checkout page', async () => {
     const http = new MockFetch()
-        .json({ data: fixture('charge') }, 201)
-        .json({ data: fixture('charge') })
-        .json(listResponse([fixture('charge')]));
+        .json({ data: fixture('legacy_charge') }, 201)
+        .json({ data: fixture('legacy_charge') })
+        .json(listResponse([fixture('legacy_charge')]));
     const velirapay = client(http);
 
     const created: string = (await velirapay.charges.create({ asset: 'BTC', amount: '150.00', currency: 'EUR' })).checkoutUrl;
@@ -157,14 +157,14 @@ test('the charges the API answers with are typed with their checkout page', asyn
 
 test("a charge's refunds carry their credit note and whether the chain showed them landing", () => {
     const refund = {
-        ...(fixture('charge')['refunds'] as Record<string, unknown>[])[0],
+        ...(fixture('legacy_charge')['refunds'] as Record<string, unknown>[])[0],
         number: 'CN-0001',
         fiat_amount: '30.00',
         credit_note_url: 'https://velirapay.com/c/k3v9x2m7q8wz/credit-notes/CN-0001',
         confirmed_on_chain_at: '2026-09-21T14:41:07.000000Z',
     };
-    const recorded = new Charge({ ...fixture('charge'), refunds: [refund, { ...refund, number: 'CN-0002', confirmed_on_chain_at: null }] });
-    const older = new Charge(fixture('charge')).refunds[0];
+    const recorded = new Charge({ ...fixture('legacy_charge'), refunds: [refund, { ...refund, number: 'CN-0002', confirmed_on_chain_at: null }] });
+    const older = new Charge(fixture('legacy_charge')).refunds[0];
 
     assert.equal(recorded.refunds[0]?.number, 'CN-0001');
     assert.equal(recorded.refunds[0]?.fiatAmount, '30.00');
@@ -180,7 +180,7 @@ test("a charge's refunds carry their credit note and whether the chain showed th
 });
 
 test('a charge with a network surcharge says so', () => {
-    const tron = new Charge({ ...fixture('charge'), asset: 'USDT_TRON', asset_amount: '52.50', network_surcharge: '2.50' });
+    const tron = new Charge({ ...fixture('legacy_charge'), asset: 'USDT_TRON', asset_amount: '52.50', network_surcharge: '2.50' });
 
     assert.equal(tron.networkSurcharge, '2.50');
 });
@@ -188,7 +188,7 @@ test('a charge with a network surcharge says so', () => {
 test('a charge quoted again in the coin that arrived keeps its first quote, beside its processing terms', async () => {
     const http = new MockFetch().json({
         data: {
-            ...fixture('charge'),
+            ...fixture('legacy_charge'),
             status: 'expired',
             fiat_amount: '10.99',
             fiat_currency: 'USD',
@@ -212,9 +212,9 @@ test('a charge quoted again in the coin that arrived keeps its first quote, besi
 });
 
 test('a charge without processing terms or a first quote reads both as null', () => {
-    const absent = new Charge(fixture('charge'));
-    const empty = new Charge({ ...fixture('charge'), processing_terms: null, switched_from: null });
-    const undated = new Charge({ ...fixture('charge'), switched_from: { asset: 'TRX', asset_amount: '36.633334', exchange_rate: '0.3', switched_at: null } });
+    const absent = new Charge(fixture('legacy_charge'));
+    const empty = new Charge({ ...fixture('legacy_charge'), processing_terms: null, switched_from: null });
+    const undated = new Charge({ ...fixture('legacy_charge'), switched_from: { asset: 'TRX', asset_amount: '36.633334', exchange_rate: '0.3', switched_at: null } });
 
     assert.equal(absent.processingTerms, null);
     assert.equal(absent.switchedFrom, null);
@@ -225,7 +225,7 @@ test('a charge without processing terms or a first quote reads both as null', ()
 });
 
 test("the customer's details are sent with a new charge", async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
     const customer = { email: 'ada@example.com', ip_address: '203.0.113.7', user_agent: 'Mozilla/5.0', reference: 'cus_1042', country: 'GB', metadata: { orders: 7 } };
 
     await client(http).charges.create({ asset: 'BTC', amount: '150.00', currency: 'EUR', customer });
@@ -234,7 +234,7 @@ test("the customer's details are sent with a new charge", async () => {
 });
 
 test("the customer's business name, tax ID and billing address are sent with a new charge, and null ones read as null", async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
     const customer = {
         email: 'ada@example.com',
         business_name: 'Analytical Engines Ltd',
@@ -246,8 +246,8 @@ test("the customer's business name, tax ID and billing address are sent with a n
 
     assert.deepEqual((await body(http.lastRequest()) as Record<string, unknown>)['customer'], customer);
 
-    const { address: _address, ...bare } = fixture('charge')['customer'] as Record<string, unknown>;
-    const plain = new Charge({ ...fixture('charge'), customer: { ...bare, business_name: null, tax_id: null, address: null } });
+    const { address: _address, ...bare } = fixture('legacy_charge')['customer'] as Record<string, unknown>;
+    const plain = new Charge({ ...fixture('legacy_charge'), customer: { ...bare, business_name: null, tax_id: null, address: null } });
 
     assert.equal(plain.customer.businessName, null);
     assert.equal(plain.customer.taxId, null);
@@ -255,7 +255,7 @@ test("the customer's business name, tax ID and billing address are sent with a n
 });
 
 test('a coupon is applied to a new charge', async () => {
-    const http = new MockFetch().json({ data: { ...fixture('charge'), fiat_amount: '135.00', coupon: 'SPRING10', discount_amount: '15.00' } }, 201);
+    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), fiat_amount: '135.00', coupon: 'SPRING10', discount_amount: '15.00' } }, 201);
 
     const charge = await client(http).charges.create({ payment_link: 'p4n8r2t6y1ua', asset: 'BTC', coupon: 'spring10' });
 
@@ -266,7 +266,7 @@ test('a coupon is applied to a new charge', async () => {
 });
 
 test('a charge sent without a customer object takes it from the older fields', async () => {
-    const { customer: _customer, ...attributes } = fixture('charge');
+    const { customer: _customer, ...attributes } = fixture('legacy_charge');
     const http = new MockFetch().json({ data: attributes });
 
     const charge = await client(http).charges.retrieve('k3v9x2m7q8wz');
@@ -282,8 +282,8 @@ test('a charge sent without a customer object takes it from the older fields', a
 });
 
 test("a customer sent without the IP address's country and network reads them as null", async () => {
-    const { ip_country: _country, ip_asn: _asn, ip_network: _network, ...customer } = fixture('charge')['customer'] as Record<string, unknown>;
-    const http = new MockFetch().json({ data: { ...fixture('charge'), customer } });
+    const { ip_country: _country, ip_asn: _asn, ip_network: _network, ...customer } = fixture('legacy_charge')['customer'] as Record<string, unknown>;
+    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), customer } });
 
     const charge = await client(http).charges.retrieve('k3v9x2m7q8wz');
 
@@ -294,7 +294,7 @@ test("a customer sent without the IP address's country and network reads them as
 });
 
 test('attributes the library does not know are kept', async () => {
-    const attributes = { ...fixture('charge'), status: 'refunding', network_fee: '0.00001' };
+    const attributes = { ...fixture('legacy_charge'), status: 'refunding', network_fee: '0.00001' };
     const http = new MockFetch().json({ data: attributes });
 
     const charge = await client(http).charges.retrieve('k3v9x2m7q8wz');
@@ -308,7 +308,7 @@ test('attributes the library does not know are kept', async () => {
 });
 
 test('ids are escaped into paths', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') });
+    const http = new MockFetch().json({ data: fixture('legacy_charge') });
 
     await client(http).charges.retrieve('../account');
 
@@ -339,7 +339,7 @@ test('an id that a URL would read as a directory is refused', async () => {
 });
 
 test('charges are listed with filters', async () => {
-    const http = new MockFetch().json(listResponse([fixture('charge')], { currentPage: 2, lastPage: 3, perPage: 1, total: 3 }));
+    const http = new MockFetch().json(listResponse([fixture('legacy_charge')], { currentPage: 2, lastPage: 3, perPage: 1, total: 3 }));
 
     const page = await client(http).charges.list({
         status: ChargeStatus.Paid,
@@ -361,7 +361,7 @@ test('charges are listed with filters', async () => {
 });
 
 test('a charge is canceled', async () => {
-    const http = new MockFetch().json({ data: { ...fixture('charge'), status: 'canceled' } });
+    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), status: 'canceled' } });
 
     const charge = await client(http).charges.cancel('k3v9x2m7q8wz', { idempotencyKey: 'cancel-1' });
 
@@ -375,7 +375,7 @@ test('a charge is canceled', async () => {
 });
 
 test('amounts given as numbers are sent as decimal strings, without an exponent', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }).json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }).json({ data: fixture('legacy_charge') }, 201);
     const velirapay = client(http);
 
     await velirapay.charges.create({ asset: 'BTC', amount: 49.9, currency: 'EUR', metadata: { order_id: 1042, weight: 0.0000005 } });
@@ -396,7 +396,7 @@ test('amounts given as numbers are sent as decimal strings, without an exponent'
 });
 
 test('amounts given as numbers are rounded to 14 significant digits, as the API read them', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }, 201).json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201);
     const velirapay = client(http);
 
     await velirapay.charges.create({ asset: 'BTC', amount: 0.1 + 0.2, currency: 'EUR' });
@@ -436,7 +436,7 @@ test('an amount that is not a finite number is refused before anything is sent',
 });
 
 test('a refund is recorded', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
 
     await client(http).charges.recordRefund('k3v9x2m7q8wz', { amount: '0.0005', txid: 'c1f0e2d3', reason: 'Partial refund' });
 

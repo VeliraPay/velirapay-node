@@ -9,7 +9,7 @@ const event = {
     type: 'charge.paid',
     details: { amount: '0.0025' },
     created_at: '2026-09-20T10:05:41.000000Z',
-    charge: fixture('charge'),
+    charge: fixture('legacy_charge'),
     invoice: null,
 };
 

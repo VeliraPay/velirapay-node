@@ -4,7 +4,7 @@ import { AccountType, ActivityAction, AddressNetwork, Asset, BusinessType, Check
 import { body, client, fixture, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('the account is retrieved with the coins it accepts', async () => {
-    const http = new MockFetch().json(fixture('account'));
+    const http = new MockFetch().json(fixture('legacy_account'));
 
     const account = await client(http).account.retrieve();
 
@@ -28,7 +28,7 @@ test('the account is retrieved with the coins it accepts', async () => {
 });
 
 test('the business behind the account is read into typed properties', async () => {
-    const http = new MockFetch().json(fixture('account'));
+    const http = new MockFetch().json(fixture('legacy_account'));
 
     const { business } = await client(http).account.retrieve();
 
@@ -126,7 +126,7 @@ test('business details that are unset or unknown to this library are null', asyn
 });
 
 test('the account and its payment settings are changed', async () => {
-    const account = fixture('account')['data'] as Record<string, unknown>;
+    const account = fixture('legacy_account')['data'] as Record<string, unknown>;
     const http = new MockFetch()
         .json({ data: { ...account, display_name: 'Acme', plan: { name: 'pro', fee_percent: '0', pro_ends_at: '2026-12-06T00:00:00.000000Z' } }, meta: { mode: 'live', accepted_assets: ['BTC'] } })
         .json({ data: account, meta: { mode: 'live', accepted_assets: [] } });

@@ -13,7 +13,7 @@ function signed(name: string): WebhookEvent {
 }
 
 test('an answer delivered before types reads as short text', () => {
-    const delivery = JSON.parse(payload('webhook_charge')) as { data: { charge: { custom_fields: unknown[] } } };
+    const delivery = JSON.parse(payload('legacy_webhook_charge')) as { data: { charge: { custom_fields: unknown[] } } };
     delivery.data.charge.custom_fields = [{ label: 'Country', value: 'GB' }];
     const raw = JSON.stringify(delivery);
 
@@ -23,7 +23,7 @@ test('an answer delivered before types reads as short text', () => {
 });
 
 test('a signed charge delivery is verified and parsed', () => {
-    const event = signed('webhook_charge');
+    const event = signed('legacy_webhook_charge');
 
     assert.equal(event.id, '5f0c6f5e-8d1b-4a53-9a57-3c2b1d0e9f87');
     assert.equal(event.eventId, '9b1f7a3e-2c4d-4e8f-a6b0-1d2c3e4f5a6b');
@@ -67,7 +67,7 @@ test('a signed charge delivery is verified and parsed', () => {
 });
 
 test("a delivery whose customer leaves out the IP address's country and network reads them as null", () => {
-    const delivery = JSON.parse(payload('webhook_charge')) as { data: { charge: { customer: Record<string, unknown> } } };
+    const delivery = JSON.parse(payload('legacy_webhook_charge')) as { data: { charge: { customer: Record<string, unknown> } } };
     const { ip_country: _country, ip_asn: _asn, ip_network: _network, ...customer } = delivery.data.charge.customer;
     delivery.data.charge.customer = customer;
     const raw = JSON.stringify(delivery);
@@ -82,7 +82,7 @@ test("a delivery whose customer leaves out the IP address's country and network 
 });
 
 test('a charge that paid an invoice names the invoice', () => {
-    const charge = signed('webhook_invoice_charge').charge;
+    const charge = signed('legacy_webhook_invoice_charge').charge;
 
     assert.ok(charge !== null);
     assert.equal(charge.invoice, 'w7c2h5j9d3kx');
@@ -93,7 +93,7 @@ test('a charge that paid an invoice names the invoice', () => {
 });
 
 test('a payment detected delivery carries the transfer that was seen', () => {
-    const event = signed('webhook_payment_detected');
+    const event = signed('legacy_webhook_payment_detected');
 
     assert.equal(event.is(EventType.ChargePaymentDetected), true);
     assert.equal(event.charge?.isPending(), true);
@@ -110,7 +110,7 @@ test('a payment detected delivery carries the transfer that was seen', () => {
 });
 
 test('a late payment to a charge quoted again in the coin that arrived carries its first quote, untrimmed', () => {
-    const event = signed('webhook_late_payment');
+    const event = signed('legacy_webhook_late_payment');
 
     assert.equal(event.is(EventType.ChargeLatePayment), true);
     assert.equal(event.transaction?.amount, '13.490000000000000000');
@@ -133,7 +133,7 @@ test('a late payment to a charge quoted again in the coin that arrived carries i
 });
 
 test('a payout delivery carries the charge and its payout', () => {
-    const event = signed('webhook_payout');
+    const event = signed('legacy_webhook_payout');
 
     assert.equal(event.is(EventType.PayoutConfirmed), true);
     assert.equal(event.charge?.id, 'k3v9x2m7q8wz');
@@ -151,7 +151,7 @@ test('a payout delivery carries the charge and its payout', () => {
 });
 
 test("a payout sent before its cost is known carries what of the merchant's share was set aside", () => {
-    const event = signed('webhook_payout_sent');
+    const event = signed('legacy_webhook_payout_sent');
 
     assert.equal(event.is(EventType.PayoutSent), true);
     assert.equal(event.charge?.asset, Asset.ETH);
@@ -173,11 +173,11 @@ test("a payout sent before its cost is known carries what of the merchant's shar
 });
 
 test('only a payout delivery carries a payout', () => {
-    assert.equal(signed('webhook_charge').payout, null);
+    assert.equal(signed('legacy_webhook_charge').payout, null);
 });
 
 test('a signed invoice delivery is parsed', () => {
-    const event = signed('webhook_invoice');
+    const event = signed('legacy_webhook_invoice');
 
     assert.equal(event.type, 'invoice.paid');
     assert.equal(event.isLiveMode(), false);
@@ -205,8 +205,8 @@ test('a signed invoice delivery is parsed', () => {
 });
 
 test("an invoice delivery carries the invoice's tax and discount, null in deliveries that leave them out", () => {
-    const delivery = JSON.parse(payload('webhook_invoice')) as { data: { invoice: Record<string, unknown> & { items: Record<string, unknown>[] } } };
-    const older = signed('webhook_invoice').invoice;
+    const delivery = JSON.parse(payload('legacy_webhook_invoice')) as { data: { invoice: Record<string, unknown> & { items: Record<string, unknown>[] } } };
+    const older = signed('legacy_webhook_invoice').invoice;
     Object.assign(delivery.data.invoice, { amount: '1188.00', subtotal: '1250.00', discount: '125.00', discount_percent: '10.00', tax: '63.00' });
     Object.assign(delivery.data.invoice.items[0] ?? {}, { tax_rate: '7.00' });
     Object.assign(delivery.data.invoice.items[1] ?? {}, { tax_rate: null });
@@ -238,7 +238,7 @@ test('signatures made by VeliraPay are accepted', () => {
 });
 
 test('the bytes of the body are signed, whether given as a string or a Buffer', () => {
-    const raw = payload('webhook_charge').replace('Pro plan, 1 year', 'Zoë’s plan, 1 year');
+    const raw = payload('legacy_webhook_charge').replace('Pro plan, 1 year', 'Zoë’s plan, 1 year');
     const header = Webhook.signatureHeader(raw, SECRET);
 
     assert.equal(Webhook.signatureHeader(Buffer.from(raw, 'utf8'), SECRET, Number(header.slice(2, header.indexOf(',')))), header);
@@ -247,20 +247,20 @@ test('the bytes of the body are signed, whether given as a string or a Buffer', 
 });
 
 test('a changed payload is rejected', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const header = Webhook.signatureHeader(raw, SECRET);
 
     assert.throws(() => Webhook.constructEvent(raw.replace('150.00', '1.00'), header, SECRET), SignatureVerificationError);
 });
 
 test('a signature made with another secret is rejected', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
 
     assert.throws(() => Webhook.constructEvent(raw, Webhook.signatureHeader(raw, 'whsec_other'), SECRET), { name: 'SignatureVerificationError', message: /does not match/ });
 });
 
 test('an old signature is rejected unless the tolerance is off', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const header = Webhook.signatureHeader(raw, SECRET, Math.floor(Date.now() / 1000) - 301);
 
     Webhook.verifySignature(raw, header, SECRET, 0);
@@ -269,7 +269,7 @@ test('an old signature is rejected unless the tolerance is off', () => {
 });
 
 test('a signature from the future is held to the same tolerance', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const header = Webhook.signatureHeader(raw, SECRET, 1790000000);
 
     Webhook.verifySignature(raw, header, SECRET, 300, 1790000000 - 300);
@@ -278,7 +278,7 @@ test('a signature from the future is held to the same tolerance', () => {
 });
 
 test('one matching signature among several is enough', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const [timestamp, signature] = Webhook.signatureHeader(raw, SECRET).split(',');
 
     const event = Webhook.constructEvent(raw, `${timestamp},v1=${'0'.repeat(64)},${signature}`, SECRET);
@@ -287,7 +287,7 @@ test('one matching signature among several is enough', () => {
 });
 
 test('during a secret rotation, either secret verifies the delivery', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const previousSecret = 'whsec_previousXw3NcR8vT1mZ5pYs0HdJ4gUe6AoKiVbE';
     const [timestamp, newSignature] = Webhook.signatureHeader(raw, SECRET, 1790000000).split(',');
     const [, oldSignature] = Webhook.signatureHeader(raw, previousSecret, 1790000000).split(',');
@@ -300,7 +300,7 @@ test('during a secret rotation, either secret verifies the delivery', () => {
 });
 
 test('a signature of another length is a mismatch rather than a crash', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const [timestamp, signature] = Webhook.signatureHeader(raw, SECRET).split(',');
 
     for (const given of ['v1=abc', `${signature}00`, `${signature!.slice(0, -1)}`, `v1=${signature!.slice(3).toUpperCase()}`]) {
@@ -309,7 +309,7 @@ test('a signature of another length is a mismatch rather than a crash', () => {
 });
 
 test('a negative signature tolerance is a configuration error', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const header = Webhook.signatureHeader(raw, SECRET, 1790000000);
 
     assert.throws(() => Webhook.verifySignature(raw, header, SECRET, -1, 1790000301), (error: unknown) => error instanceof InvalidArgumentError && error.message.includes('tolerance cannot be negative'));
@@ -325,31 +325,31 @@ for (const [header, message] of [
     ['t=1790000000,v0=abc', 'has no v1 signature'],
 ] as const) {
     test(`a malformed header is rejected: ${JSON.stringify(header)}`, () => {
-        assert.throws(() => Webhook.constructEvent(payload('webhook_charge'), header, SECRET), (error: unknown) => error instanceof SignatureVerificationError && error.message.includes(message));
+        assert.throws(() => Webhook.constructEvent(payload('legacy_webhook_charge'), header, SECRET), (error: unknown) => error instanceof SignatureVerificationError && error.message.includes(message));
     });
 }
 
 test('a header given as a list of values is read', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const [timestamp, signature] = Webhook.signatureHeader(raw, SECRET).split(',');
 
     assert.equal(Webhook.constructEvent(raw, [timestamp!, signature!], SECRET).type, 'charge.paid');
 });
 
 test('an empty secret is a configuration error', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
 
     assert.throws(() => Webhook.constructEvent(raw, Webhook.signatureHeader(raw, ''), ''), InvalidArgumentError);
 });
 
 test('a body that was already parsed is refused', () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
 
     assert.throws(() => Webhook.constructEvent(JSON.parse(raw) as string, Webhook.signatureHeader(raw, SECRET), SECRET), { name: 'InvalidArgumentError', message: /raw request body/ });
 });
 
 test('a Fetch API request is verified and parsed', async () => {
-    const raw = payload('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
     const request = new Request('https://shop.example/webhooks/velirapay', {
         method: 'POST',
         headers: {
@@ -387,7 +387,7 @@ test('the verification challenge is recognised and answered', () => {
 });
 
 test('other deliveries have no challenge to answer', () => {
-    const event = signed('webhook_charge');
+    const event = signed('legacy_webhook_charge');
 
     assert.equal(event.isVerification(), false);
     assert.equal(event.challenge(), null);
@@ -400,8 +400,8 @@ test('a signed payload that is not a JSON object is rejected', () => {
 });
 
 test('an event keeps what it was sent with', () => {
-    const raw = payload('webhook_charge');
-    const event = signed('webhook_charge');
+    const raw = payload('legacy_webhook_charge');
+    const event = signed('legacy_webhook_charge');
 
     assert.deepEqual(JSON.parse(JSON.stringify(event)), JSON.parse(raw));
     assert.equal(event.get('mode'), 'live');

@@ -4,7 +4,7 @@ import { Invoice, InvoiceStatus } from '../src/index.ts';
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('an invoice is created', async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') }, 201);
 
     const invoice = await client(http).invoices.create({
         customer_name: 'Grace Hopper',
@@ -40,7 +40,7 @@ test('an invoice is created', async () => {
 });
 
 test('an invoice that names its customer by a username alone is created without an email', async () => {
-    const http = new MockFetch().json({ data: { ...fixture('invoice'), customer_name: 'buyer_1042', customer_email: null } }, 201);
+    const http = new MockFetch().json({ data: { ...fixture('legacy_invoice'), customer_name: 'buyer_1042', customer_email: null } }, 201);
 
     const invoice = await client(http).invoices.create({ customer_name: 'buyer_1042', currency: 'USD', amount: '99.99', expires_at: '2026-12-31' });
 
@@ -50,7 +50,7 @@ test('an invoice that names its customer by a username alone is created without 
 });
 
 test("an invoice's billing details are sent, and read as null and false when it has none", async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') }, 201);
     const sent = {
         customer_name: 'Grace Hopper',
         customer_business_name: 'Hopper Computing',
@@ -65,7 +65,7 @@ test("an invoice's billing details are sent, and read as null and false when it 
 
     assert.deepEqual(await body(http.lastRequest()), sent);
 
-    const bare = new Invoice({ ...fixture('invoice'), customer_business_name: null, customer_tax_id: null, customer_address: null, collect_billing_details: false });
+    const bare = new Invoice({ ...fixture('legacy_invoice'), customer_business_name: null, customer_tax_id: null, customer_address: null, collect_billing_details: false });
 
     assert.equal(bare.customerBusinessName, null);
     assert.equal(bare.customerTaxId, null);
@@ -74,7 +74,7 @@ test("an invoice's billing details are sent, and read as null and false when it 
 });
 
 test('an invoice is created with tax on its lines and a discount, numbers sent as decimal strings', async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') }, 201).json({ data: fixture('invoice') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') }, 201).json({ data: fixture('legacy_invoice') }, 201);
     const velirapay = client(http);
 
     await velirapay.invoices.create({
@@ -113,7 +113,7 @@ test('an invoice is created with tax on its lines and a discount, numbers sent a
 test("an invoice's subtotal, discount and tax are read, and are null for an invoice without them", async () => {
     const http = new MockFetch().json({
         data: {
-            ...fixture('invoice'),
+            ...fixture('legacy_invoice'),
             amount: '1188.00',
             subtotal: '1250.00',
             discount: '125.00',
@@ -136,7 +136,7 @@ test("an invoice's subtotal, discount and tax are read, and are null for an invo
     assert.equal(invoice.items[0]?.taxRate, '7.00');
     assert.equal(invoice.items[1]?.taxRate, null);
 
-    const plain = new Invoice(fixture('invoice'));
+    const plain = new Invoice(fixture('legacy_invoice'));
 
     assert.equal(plain.subtotal, null);
     assert.equal(plain.discount, null);
@@ -146,7 +146,7 @@ test("an invoice's subtotal, discount and tax are read, and are null for an invo
 });
 
 test("an invoice's total given as a number is sent as a decimal string", async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') }, 201);
 
     await client(http).invoices.create({ customer_name: 'Grace Hopper', customer_email: 'grace@example.com', currency: 'USD', amount: 1250.5 });
 
@@ -154,7 +154,7 @@ test("an invoice's total given as a number is sent as a decimal string", async (
 });
 
 test('an invoice is read into typed properties', async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') });
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') });
 
     const invoice = await client(http).invoices.retrieve('w7c2h5j9d3kx');
 
@@ -190,7 +190,7 @@ test('an invoice is read into typed properties', async () => {
 });
 
 test('an invoice is sent and voided', async () => {
-    const http = new MockFetch().json({ data: fixture('invoice') }).json({ data: { ...fixture('invoice'), status: 'void' } });
+    const http = new MockFetch().json({ data: fixture('legacy_invoice') }).json({ data: { ...fixture('legacy_invoice'), status: 'void' } });
     const velirapay = client(http);
 
     await velirapay.invoices.send('w7c2h5j9d3kx');
@@ -206,7 +206,7 @@ test('an invoice is sent and voided', async () => {
 });
 
 test('invoices are listed by status, and overdue ones on their own', async () => {
-    const http = new MockFetch().json(listResponse([fixture('invoice')])).json(listResponse([]));
+    const http = new MockFetch().json(listResponse([fixture('legacy_invoice')])).json(listResponse([]));
     const velirapay = client(http);
 
     const page = await velirapay.invoices.list({ status: InvoiceStatus.Open });

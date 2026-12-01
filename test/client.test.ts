@@ -4,7 +4,7 @@ import { ChargeStatus, InvalidArgumentError, Mode, RateLimitError, VERSION, Veli
 import { body, client, fixture, listResponse, MockFetch } from './support.ts';
 
 test('requests are authenticated and identify the library', async () => {
-    const http = new MockFetch().json(fixture('account'));
+    const http = new MockFetch().json(fixture('legacy_account'));
 
     await client(http, 'vp_test_secret', { appInfo: 'MyShop/2.1' }).account.retrieve();
 
@@ -73,7 +73,7 @@ test('the global fetch is used when none is given', () => {
 });
 
 test('requests go to a custom base url', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') });
+    const http = new MockFetch().json({ data: fixture('legacy_charge') });
 
     await client(http, 'vp_test_secret', { baseUrl: 'http://localhost:8000/' }).charges.retrieve('k3v9x2m7q8wz');
 
@@ -81,7 +81,7 @@ test('requests go to a custom base url', async () => {
 });
 
 test('raw requests send params as the query or the body', async () => {
-    const http = new MockFetch().json(listResponse([])).json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json(listResponse([])).json({ data: fixture('legacy_charge') }, 201);
     const velirapay = client(http);
 
     await velirapay.request('GET', '/v1/charges', { status: ChargeStatus.Paid, per_page: 5, payment_link: null });
@@ -98,7 +98,7 @@ test('raw requests send params as the query or the body', async () => {
 });
 
 test('replayed responses are recognised', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201, { 'Idempotent-Replayed': 'true' });
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201, { 'Idempotent-Replayed': 'true' });
     const velirapay = client(http);
 
     await velirapay.charges.create({ asset: 'BTC', amount: '150.00', currency: 'EUR' }, { idempotencyKey: 'order-1042' });

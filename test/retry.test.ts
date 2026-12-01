@@ -25,7 +25,7 @@ test('outages and rate limits are retried with the same idempotency key', async 
     const http = new MockFetch()
         .json({ message: 'Service Unavailable' }, 503)
         .json({ message: 'Too Many Attempts.' }, 429, { 'Retry-After': '2' })
-        .json({ data: fixture('charge') }, 201);
+        .json({ data: fixture('legacy_charge') }, 201);
 
     const response = await transport(http, sleeps).request('POST', '/v1/charges', {}, { asset: 'BTC' });
 
@@ -42,7 +42,7 @@ test('outages and rate limits are retried with the same idempotency key', async 
 });
 
 test('a given idempotency key is kept', async () => {
-    const http = new MockFetch().json({ message: 'Bad Gateway' }, 502).json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ message: 'Bad Gateway' }, 502).json({ data: fixture('legacy_charge') }, 201);
 
     await transport(http, []).request('POST', '/v1/charges', {}, { asset: 'BTC' }, 'order-1042');
 
@@ -53,7 +53,7 @@ test('a given idempotency key is kept', async () => {
 test('a blank idempotency key is refused before anything is sent', async () => {
     for (const key of ['', '   ', '\t']) {
         for (const maxRetries of [2, 0]) {
-            const http = new MockFetch().json({ data: fixture('charge') }, 201);
+            const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
 
             await assert.rejects(transport(http, [], { maxRetries }).request('POST', '/v1/charges', {}, { asset: 'BTC' }, key), (error: unknown) => error instanceof InvalidArgumentError && error.message.includes('cannot be blank'));
             assert.equal(http.requests.length, 0);
@@ -62,7 +62,7 @@ test('a blank idempotency key is refused before anything is sent', async () => {
 });
 
 test('an idempotency key given as a number from plain JavaScript still goes out as text', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
 
     await transport(http, []).request('POST', '/v1/charges', {}, { asset: 'BTC' }, 1042 as unknown as string);
 
@@ -74,7 +74,7 @@ for (const status of [520, 521, 522, 523, 524]) {
         const sleeps: number[] = [];
         const http = new MockFetch()
             .queue(new Response('<html>Cloudflare</html>', { status, headers: { 'Content-Type': 'text/html' } }))
-            .json({ data: fixture('charge') }, 201);
+            .json({ data: fixture('legacy_charge') }, 201);
 
         const response = await transport(http, sleeps).request('POST', '/v1/charges', {}, { asset: 'BTC' });
 
@@ -91,7 +91,7 @@ for (const status of [520, 521, 522, 523, 524]) {
 test('a server error is retried for reads only', async () => {
     const http = new MockFetch()
         .json({ message: 'Server Error' }, 500)
-        .json({ data: fixture('charge') })
+        .json({ data: fixture('legacy_charge') })
         .json({ message: 'Server Error' }, 500);
 
     await transport(http, []).request('GET', '/v1/charges/k3v9x2m7q8wz');
@@ -149,7 +149,7 @@ test('a write still being processed under the same key is waited for', async () 
     const sleeps: number[] = [];
     const http = new MockFetch()
         .json({ message: 'A request with this Idempotency-Key is still being processed.' }, 409, { 'Retry-After': '1' })
-        .json({ data: fixture('charge') }, 201, { 'Idempotent-Replayed': 'true' });
+        .json({ data: fixture('legacy_charge') }, 201, { 'Idempotent-Replayed': 'true' });
 
     const response = await transport(http, sleeps).request('POST', '/v1/charges', {}, { asset: 'BTC' }, 'order-1042');
 
@@ -224,7 +224,7 @@ test('an answer cut off while its body is read is retried', async () => {
             controller.error(new TypeError('terminated'));
         },
     }), { status: 200 });
-    const http = new MockFetch().queue(cutOff).json({ data: fixture('charge') });
+    const http = new MockFetch().queue(cutOff).json({ data: fixture('legacy_charge') });
 
     const response = await transport(http, []).request('GET', '/v1/charges/k3v9x2m7q8wz');
 
@@ -240,7 +240,7 @@ test('client errors are not retried', async () => {
 });
 
 test('no idempotency key is added when retries are off', async () => {
-    const http = new MockFetch().json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
 
     await transport(http, [], { maxRetries: 0 }).request('POST', '/v1/charges', {}, { asset: 'BTC' });
 
@@ -278,7 +278,7 @@ test("a failure node-fetch reports is retried, then thrown as a ConnectionError"
 });
 
 test('a failure carrying a system error code is retried with the same idempotency key', async () => {
-    const http = new MockFetch().queue(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })).json({ data: fixture('charge') }, 201);
+    const http = new MockFetch().queue(Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })).json({ data: fixture('legacy_charge') }, 201);
 
     const response = await transport(http, []).request('POST', '/v1/charges', {}, { asset: 'BTC' });
 
