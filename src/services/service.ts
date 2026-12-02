@@ -1,4 +1,4 @@
-import { InvalidArgumentError, UnexpectedResponseError } from '../errors.ts';
+import { ConflictError, InvalidArgumentError, UnexpectedResponseError } from '../errors.ts';
 import type { ApiResponse } from '../http/api-response.ts';
 import type { HttpTransport } from '../http/transport.ts';
 import { Page, type PagePosition } from '../page.ts';
@@ -24,6 +24,20 @@ export abstract class Service {
     /** Send a request and return the whole response, for answers whose meta matters too. */
     protected respond(method: string, path: string, body?: object, options?: RequestOptions): Promise<ApiResponse> {
         return this.transport.request(method, path, {}, body, options?.idempotencyKey);
+    }
+
+    /**
+     * Send a removal whose answer the API never keeps, since who may make it is decided on every request. Repeated with the same idempotency key,
+     * as a retry after a lost answer is, it is answered with a replayed conflict saying the earlier request already succeeded: the removal is done.
+     */
+    protected async deleteNeverReplayed(path: string, options?: RequestOptions): Promise<void> {
+        try {
+            await this.respond('DELETE', path, undefined, options);
+        } catch (error) {
+            if (!(error instanceof ConflictError && error.wasReplayed())) {
+                throw error;
+            }
+        }
     }
 
     /** Fetch one page of a list, as a Page unless another kind is given. */

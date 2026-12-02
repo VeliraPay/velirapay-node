@@ -8,6 +8,9 @@ All notable changes to this library are documented here. It follows [Semantic Ve
 - An `idempotencyKey` of `null`, from plain JavaScript, counts as none, as `undefined` does: it went out as the key `"null"`, so unrelated writes on the same endpoint shared it and the second was answered with the first one's result or a `ConflictError`.
 - An invalid `Date`, such as `new Date('31/12/2026')`, throws an `InvalidArgumentError` before anything is sent: in a body it went out as `null`, so `expires_at` on `paymentLinks.update()` or `coupons.update()` cleared the expiry, and in a query such as `created_from` it threw a bare `RangeError`.
 - A `timeout` above 2,147,483 seconds, the longest a Node.js timer holds (about 24.8 days), waits that long instead of failing every request: such a timeout fired after a millisecond, and one above 4,294,967 seconds threw a `RangeError`.
+- `apiKeys.revoke()` and `members.remove()` return normally when repeated with the same idempotency key after their answer was lost, as the library's own retry does: the API keeps no answer for them and replies with a replayed conflict saying the first request succeeded, which threw a `ConflictError` though the key was revoked or the member removed. `update()` on either still throws it.
+- `ConnectionError` and `ConflictError` gain `idempotencyKey`, the `Idempotency-Key` the request was sent with, the one the library made up included, so a write whose answer never came can be repeated safely under it; `null` for a read, or with retries off and no key given.
+- `Webhook.constructEvent()`, `constructEventFromRequest()` and `verifySignature()` read a `tolerance` of `null` as the 300-second default, as `undefined` is read, rather than turning the age check off, and their types take `null`.
 
 ## 0.2.11 - 2026-11-29
 

@@ -26,8 +26,12 @@ export class ApiError extends VeliraPayError {
         this.body = response.decode() ?? {};
     }
 
-    /** Create the error that matches the response's status. */
-    static fromResponse(response: ApiResponse): ApiError {
+    /**
+     * Create the error that matches the response's status.
+     *
+     * @param idempotencyKey The Idempotency-Key the request was sent with, which a ConflictError carries.
+     */
+    static fromResponse(response: ApiResponse, idempotencyKey: string | null = null): ApiError {
         const message = response.decode()?.['message'];
         const text = typeof message === 'string' && message !== '' ? message : `The VeliraPay API answered with HTTP ${response.status}.`;
 
@@ -39,7 +43,7 @@ export class ApiError extends VeliraPayError {
             case 404:
                 return new NotFoundError(text, response);
             case 409:
-                return new ConflictError(text, response);
+                return new ConflictError(text, response, idempotencyKey);
             case 422:
                 return new ValidationError(text, response);
             case 429:
@@ -74,10 +78,20 @@ export class NotFoundError extends ApiError {}
  * still being processed, or belongs to a request that succeeded but whose answer carried a secret, which wasReplayed() tells (409).
  */
 export class ConflictError extends ApiError {
+    /** The Idempotency-Key the request was sent with, the one the library made up included; null for a read, or with retries off and no key given. */
+    readonly idempotencyKey: string | null;
+
+    constructor(message: string, response: ApiResponse, idempotencyKey: string | null = null) {
+        super(message, response);
+        this.idempotencyKey = idempotencyKey;
+    }
+
     /**
      * Whether the API answered from an earlier request with the same idempotency key that succeeded: one that made an API key or
      * a webhook endpoint, or rotated an endpoint's signing secret, whose answer is never kept because it carried the key or
      * secret. The library's own retry after a lost answer gets this too. The write was carried out, but its key or secret cannot be shown again.
+     * A change to a member or an API key is answered this way too, since who may make it is decided on every request; apiKeys.revoke()
+     * and members.remove() take such an answer as done and return normally.
      */
     wasReplayed(): boolean {
         return this.response.wasReplayed();
@@ -121,7 +135,18 @@ export class InvalidRequestError extends ApiError {}
 export class UnexpectedResponseError extends ApiError {}
 
 /** The API could not be reached, after any retries. */
-export class ConnectionError extends VeliraPayError {}
+export class ConnectionError extends VeliraPayError {
+    /**
+     * The Idempotency-Key the request was sent with, the one the library made up included, under which repeating a write is safe:
+     * it gets the first request's answer if that one was carried out. Null for a read, or with retries off and no key given.
+     */
+    readonly idempotencyKey: string | null;
+
+    constructor(message: string, options?: ErrorOptions & { idempotencyKey?: string | null }) {
+        super(message, options);
+        this.idempotencyKey = options?.idempotencyKey ?? null;
+    }
+}
 
 /** A webhook delivery's signature is missing, invalid or too old. */
 export class SignatureVerificationError extends VeliraPayError {}

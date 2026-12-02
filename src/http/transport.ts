@@ -55,6 +55,7 @@ export class HttpTransport {
 
         const url = this.#url(path, query);
         const headers = this.#headers(body !== undefined, idempotencyKey);
+        const sentKey = headers.get('Idempotency-Key');
         const payload = body === undefined ? undefined : encode(body);
         let attempt = 0;
 
@@ -69,7 +70,7 @@ export class HttpTransport {
                 }
 
                 if (attempt >= this.#options.maxRetries) {
-                    throw new ConnectionError(`Could not reach the VeliraPay API: ${this.#reason(error)}`, { cause: error });
+                    throw new ConnectionError(`Could not reach the VeliraPay API: ${this.#reason(error)}`, { cause: error, idempotencyKey: sentKey });
                 }
 
                 await this.#sleep(backoff(attempt++));
@@ -86,7 +87,7 @@ export class HttpTransport {
             const delay = this.#retryDelay(method, response, attempt);
 
             if (delay === null) {
-                throw ApiError.fromResponse(response);
+                throw ApiError.fromResponse(response, sentKey);
             }
 
             await this.#sleep(delay);

@@ -268,6 +268,19 @@ test('an old signature is rejected unless the tolerance is off', () => {
     assert.throws(() => Webhook.verifySignature(raw, header, SECRET), { name: 'SignatureVerificationError', message: /more than the 300 allowed/ });
 });
 
+test('a tolerance of null keeps the default age check, as leaving it out does, rather than turning it off', async () => {
+    const raw = payload('legacy_webhook_charge');
+    const now = Math.floor(Date.now() / 1000);
+    const old = Webhook.signatureHeader(raw, SECRET, now - 301);
+    const expected = { name: 'SignatureVerificationError', message: /more than the 300 allowed/ };
+
+    assert.throws(() => Webhook.verifySignature(raw, old, SECRET, null), expected);
+    assert.throws(() => Webhook.constructEvent(raw, old, SECRET, null), expected);
+    await assert.rejects(Webhook.constructEventFromRequest(new Request('https://shop.example/webhooks/velirapay', { method: 'POST', headers: { [Webhook.SIGNATURE_HEADER]: old }, body: raw }), SECRET, null), expected);
+
+    Webhook.verifySignature(raw, Webhook.signatureHeader(raw, SECRET, 1790000000), SECRET, null, 1790000300);
+});
+
 test('a signature from the future is held to the same tolerance', () => {
     const raw = payload('legacy_webhook_charge');
     const header = Webhook.signatureHeader(raw, SECRET, 1790000000);

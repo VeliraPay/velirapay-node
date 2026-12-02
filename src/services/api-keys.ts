@@ -31,8 +31,11 @@ export class ApiKeyService extends Service {
         return new ApiKey(await this.request('PATCH', path('/v1/api-keys/%s', id), params, options));
     }
 
-    /** Revoke a key, which is refused from its next request. */
+    /**
+     * Revoke a key, which is refused from its next request. The API keeps no answer to repeat, so a retry after a lost answer, or a repeat
+     * under the same idempotency key, is answered with a replayed conflict saying the key was revoked, and this returns normally.
+     */
     async revoke(id: string, options?: RequestOptions): Promise<void> {
-        await this.respond('DELETE', path('/v1/api-keys/%s', id), undefined, options);
+        await this.deleteNeverReplayed(path('/v1/api-keys/%s', id), options);
     }
 }

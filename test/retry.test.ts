@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HttpTransport } from '../src/http/transport.ts';
-import { ApiError, ConflictError, ConnectionError, InvalidArgumentError, RateLimitError, ServerError, ValidationError } from '../src/index.ts';
+import { ApiError, ApiKeyService, ApiResponse, ConflictError, ConnectionError, InvalidArgumentError, MemberRole, MemberService, RateLimitError, ServerError, ValidationError } from '../src/index.ts';
 import { fixture, listResponse, MockFetch } from './support.ts';
 
 /** A transport that records its waits instead of sleeping. */
@@ -215,6 +215,94 @@ test('a conflict without a retry-after is not retried', async () => {
 
     assert.equal(http.requests.length, 1);
     assert.deepEqual(sleeps, []);
+});
+
+for (const removal of ['api key', 'member'] as const) {
+    test(`${removal === 'api key' ? 'an API key' : 'a member'} removal, whose answer is never kept, returns normally when retried after its answer was lost`, async () => {
+        const sleeps: number[] = [];
+        const http = new MockFetch()
+            .queue(new TypeError('fetch failed'))
+            .json({ message: 'A request with this Idempotency-Key already succeeded. Its answer depends on what the caller may see, so it is not kept: read the object again.' }, 409, { 'Idempotent-Replayed': 'true' });
+        const sender = transport(http, sleeps, { maxRetries: 1 });
+
+        await (removal === 'api key' ? new ApiKeyService(sender).revoke('7') : new MemberService(sender).remove('3'));
+
+        assert.equal(http.requests.length, 2);
+        assert.ok(http.requests.every((request) => request.method === 'DELETE'));
+
+        const key = http.requests[0]?.headers.get('Idempotency-Key');
+        assert.ok(key !== null && key !== undefined);
+        assert.equal(http.requests[1]?.headers.get('Idempotency-Key'), key);
+        assert.equal(sender.lastResponse()?.wasReplayed(), true);
+        assert.equal(sleeps.length, 1);
+    });
+}
+
+test('a conflict that is no replay still stops a removal, and a replayed change still throws', async () => {
+    const http = new MockFetch()
+        .json({ message: 'This Idempotency-Key was already used for a different request.' }, 409)
+        .json({ message: 'This Idempotency-Key was already used for a different request.' }, 409)
+        .json({ message: 'A request with this Idempotency-Key already succeeded. Its answer depends on what the caller may see, so it is not kept: read the object again.' }, 409, { 'Idempotent-Replayed': 'true' })
+        .json({ message: 'A request with this Idempotency-Key already succeeded. Its answer depends on what the caller may see, so it is not kept: read the object again.' }, 409, { 'Idempotent-Replayed': 'true' });
+    const sender = transport(http, []);
+    const replayed = (expected: boolean) => (error: unknown) => error instanceof ConflictError && error.wasReplayed() === expected;
+
+    await assert.rejects(new ApiKeyService(sender).revoke('7', { idempotencyKey: 'revoke-7' }), replayed(false));
+    await assert.rejects(new MemberService(sender).remove('3', { idempotencyKey: 'remove-3' }), replayed(false));
+    await assert.rejects(new MemberService(sender).update('3', { role: MemberRole.Viewer }, { idempotencyKey: 'role-3' }), replayed(true));
+    await assert.rejects(new ApiKeyService(sender).update('7', { name: 'Reader' }, { idempotencyKey: 'rename-7' }), replayed(true));
+    assert.equal(http.requests.length, 4);
+});
+
+test('a write that got no answer says which idempotency key to repeat it under, the one the library made up included', async () => {
+    for (const given of [undefined, 'order-1042']) {
+        const http = new MockFetch().queue(new TypeError('fetch failed'), new TypeError('fetch failed'), new TypeError('fetch failed'));
+
+        await assert.rejects(transport(http, []).request('POST', '/v1/charges', {}, { asset: 'BTC' }, given), (error: unknown) => {
+            assert.ok(error instanceof ConnectionError);
+            if (given === undefined) {
+                assert.match(error.idempotencyKey ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+            } else {
+                assert.equal(error.idempotencyKey, given);
+            }
+
+            assert.equal(http.requests.length, 3);
+            assert.ok(http.requests.every((request) => request.headers.get('Idempotency-Key') === error.idempotencyKey));
+
+            return true;
+        });
+    }
+});
+
+test('a connection error carries no idempotency key for a read, or for a write sent without one', async () => {
+    const read = new MockFetch().queue(new TypeError('fetch failed'), new TypeError('fetch failed'), new TypeError('fetch failed'));
+    const write = new MockFetch().queue(new TypeError('fetch failed'));
+
+    await assert.rejects(transport(read, []).request('GET', '/v1/charges'), (error: unknown) => error instanceof ConnectionError && error.idempotencyKey === null);
+    await assert.rejects(transport(write, [], { maxRetries: 0 }).request('POST', '/v1/charges', {}, { asset: 'BTC' }), (error: unknown) => error instanceof ConnectionError && error.idempotencyKey === null);
+    assert.equal(write.lastRequest().headers.has('Idempotency-Key'), false);
+    assert.equal(new ConnectionError('Could not reach the VeliraPay API.').idempotencyKey, null);
+});
+
+test('a conflict carries the idempotency key the request was sent with', async () => {
+    const http = new MockFetch()
+        .json({ message: 'This Idempotency-Key was already used for a different request.' }, 409)
+        .queue(new TypeError('fetch failed'))
+        .json({ message: 'A request with this Idempotency-Key already succeeded. Its answer carried a secret, which is shown once and not kept, so it cannot be replayed.' }, 409, { 'Idempotent-Replayed': 'true' });
+    const sender = transport(http, []);
+
+    await assert.rejects(sender.request('POST', '/v1/charges', {}, { asset: 'BTC' }, 'order-1042'), (error: unknown) => error instanceof ConflictError && error.idempotencyKey === 'order-1042');
+    await assert.rejects(sender.request('POST', '/v1/webhook-endpoints/12/secret'), (error: unknown) => {
+        assert.ok(error instanceof ConflictError);
+        assert.equal(error.wasReplayed(), true);
+        assert.equal(error.idempotencyKey, http.requests[2]?.headers.get('Idempotency-Key'));
+        assert.equal(http.requests[1]?.headers.get('Idempotency-Key'), error.idempotencyKey);
+
+        return true;
+    });
+
+    const response = new ApiResponse(409, new Headers(), '{"message":"The charge can no longer be canceled."}');
+    assert.equal((ApiError.fromResponse(response) as ConflictError).idempotencyKey, null);
 });
 
 test('network errors are retried until the limit', async () => {

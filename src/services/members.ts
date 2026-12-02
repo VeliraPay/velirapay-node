@@ -20,9 +20,13 @@ export class MemberService extends Service {
         return new Member(await this.request('PATCH', path('/v1/members/%s', id), params, options));
     }
 
-    /** Remove a member, which also revokes the API keys that act for them, switches off the webhook endpoints they added and withdraws the invitations they sent. An owner is never removed this way. */
+    /**
+     * Remove a member, which also revokes the API keys that act for them, switches off the webhook endpoints they added and withdraws the invitations they sent. An owner is never removed this way.
+     * The API keeps no answer to repeat, so a retry after a lost answer, or a repeat under the same idempotency key, is answered with a replayed
+     * conflict saying the member was removed, and this returns normally.
+     */
     async remove(id: string, options?: RequestOptions): Promise<void> {
-        await this.respond('DELETE', path('/v1/members/%s', id), undefined, options);
+        await this.deleteNeverReplayed(path('/v1/members/%s', id), options);
     }
 }
 

@@ -30,16 +30,16 @@ export class Webhook {
      * @param payload The raw request body, exactly as received.
      * @param signatureHeader The X-VeliraPay-Signature header.
      * @param secret The endpoint's signing secret, starting with "whsec_".
-     * @param tolerance How many seconds old a signature may be; 0 accepts any age.
+     * @param tolerance How many seconds old a signature may be; 0 accepts any age, and null, like leaving it out, keeps the default of 300.
      */
-    static constructEvent(payload: WebhookPayload, signatureHeader: string | string[] | null | undefined, secret: string | undefined, tolerance: number = Webhook.DEFAULT_TOLERANCE): WebhookEvent {
+    static constructEvent(payload: WebhookPayload, signatureHeader: string | string[] | null | undefined, secret: string | undefined, tolerance: number | null = Webhook.DEFAULT_TOLERANCE): WebhookEvent {
         Webhook.verifySignature(payload, signatureHeader, secret, tolerance);
 
         return WebhookEvent.fromPayload(payload);
     }
 
     /** Verify and parse the delivery in a Fetch API Request, which reads its body. */
-    static async constructEventFromRequest(request: Request, secret: string | undefined, tolerance: number = Webhook.DEFAULT_TOLERANCE): Promise<WebhookEvent> {
+    static async constructEventFromRequest(request: Request, secret: string | undefined, tolerance: number | null = Webhook.DEFAULT_TOLERANCE): Promise<WebhookEvent> {
         const payload = new Uint8Array(await request.arrayBuffer());
 
         return Webhook.constructEvent(payload, request.headers.get(Webhook.SIGNATURE_HEADER), secret, tolerance);
@@ -48,9 +48,13 @@ export class Webhook {
     /**
      * Check that a payload was signed with the secret, recently.
      *
+     * @param tolerance How many seconds old a signature may be; 0 accepts any age, and null, like leaving it out, keeps the default of 300.
      * @param now The current Unix time in seconds, for tests.
      */
-    static verifySignature(payload: WebhookPayload, signatureHeader: string | string[] | null | undefined, secret: string | undefined, tolerance: number = Webhook.DEFAULT_TOLERANCE, now?: number): void {
+    static verifySignature(payload: WebhookPayload, signatureHeader: string | string[] | null | undefined, secret: string | undefined, tolerance: number | null = Webhook.DEFAULT_TOLERANCE, now?: number): void {
+        // Null reads as a tolerance not given, rather than as 0, which turns the age check off.
+        tolerance ??= Webhook.DEFAULT_TOLERANCE;
+
         if (!(tolerance >= 0)) {
             throw new InvalidArgumentError('The webhook signature tolerance cannot be negative.');
         }
