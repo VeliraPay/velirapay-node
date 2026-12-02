@@ -115,3 +115,31 @@ test('a body that cannot be encoded is refused before anything is sent', async (
     await assert.rejects(client(http).request('POST', '/v1/charges', circular), InvalidArgumentError);
     assert.equal(http.requests.length, 0);
 });
+
+test('an invalid date is refused before anything is sent, rather than going out as null and clearing the expiry', async () => {
+    const http = new MockFetch();
+    const velirapay = client(http);
+    const invalid = new Date('31/12/2026');
+
+    await assert.rejects(velirapay.paymentLinks.update('p4n8r2t6y1ua', { expires_at: invalid }), (error: unknown) => error instanceof InvalidArgumentError && error.message.includes('expires_at'));
+    await assert.rejects(velirapay.coupons.update('WELCOME20', { expires_at: invalid }), (error: unknown) => error instanceof InvalidArgumentError && error.message.includes('expires_at'));
+    await assert.rejects(velirapay.charges.list({ created_from: invalid }), (error: unknown) => error instanceof InvalidArgumentError && error.message.includes('created_from'));
+    assert.equal(http.requests.length, 0);
+});
+
+test('a timeout longer than a timer can hold still waits for the answer', async () => {
+    const fetch = (_url: string, init: RequestInit): Promise<Response> => new Promise((resolve, reject) => {
+        const answer = setTimeout(() => resolve(new Response(JSON.stringify(listResponse([])), { status: 200, headers: { 'Content-Type': 'application/json' } })), 20);
+
+        init.signal?.addEventListener('abort', () => {
+            clearTimeout(answer);
+            reject(init.signal?.reason);
+        });
+    });
+
+    for (const timeout of [3_000_000, 5_000_000]) {
+        const page = await new VeliraPayClient('vp_test_secret', { fetch, maxRetries: 0, timeout }).charges.list();
+
+        assert.equal(page.isEmpty(), true);
+    }
+});

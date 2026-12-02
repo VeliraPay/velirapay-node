@@ -69,6 +69,25 @@ test('an idempotency key given as a number from plain JavaScript still goes out 
     assert.equal(http.lastRequest().headers.get('Idempotency-Key'), '1042');
 });
 
+test('an idempotency key given as null from plain JavaScript counts as none, so two writes never share it', async () => {
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201);
+    const sender = transport(http, []);
+
+    await sender.request('POST', '/v1/charges', {}, { asset: 'BTC' }, null as unknown as string);
+    await sender.request('POST', '/v1/charges', {}, { asset: 'BTC' }, null as unknown as string);
+
+    const [first, second] = http.requests.map((request) => request.headers.get('Idempotency-Key'));
+    assert.match(first ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.match(second ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(first, second);
+
+    const unretried = new MockFetch().json({ data: fixture('legacy_charge') }, 201);
+
+    await transport(unretried, [], { maxRetries: 0 }).request('POST', '/v1/charges', {}, { asset: 'BTC' }, null as unknown as string);
+
+    assert.equal(unretried.lastRequest().headers.has('Idempotency-Key'), false);
+});
+
 for (const status of [520, 521, 522, 523, 524]) {
     test(`Cloudflare's ${status} for an unreachable origin is retried with the same idempotency key`, async () => {
         const sleeps: number[] = [];

@@ -23,6 +23,9 @@ const RETRYABLE_STATUSES = [429, 502, 503, 504, 520, 521, 522, 523, 524];
 /** The codes Node gives a connection that could not be made or was cut off, which a fetch implementation may throw as they are. */
 const NETWORK_ERROR_CODES = ['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'EAI_AGAIN', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH'];
 
+/** The longest wait, in milliseconds, a Node.js timer holds: a longer one fires after 1 ms, and one past 2^32 - 1 throws. */
+const LONGEST_TIMER = 2 ** 31 - 1;
+
 /** Sends requests to the VeliraPay API and turns its answers into responses or errors. */
 export class HttpTransport {
     readonly #options: TransportOptions;
@@ -37,6 +40,9 @@ export class HttpTransport {
     /** Send a request and return the successful response. */
     async request(method: string, path: string, query: object = {}, body?: object, idempotencyKey?: string): Promise<ApiResponse> {
         method = method.toUpperCase();
+
+        // Plain JavaScript may pass null for a key it has not got, which the header would otherwise carry as the text "null".
+        idempotencyKey ??= undefined;
 
         if (typeof idempotencyKey === 'string' && idempotencyKey.trim() === '') {
             throw new InvalidArgumentError('An idempotency key cannot be blank: give one such as order-1042-attempt-1, or leave it out.');
@@ -100,7 +106,7 @@ export class HttpTransport {
             headers,
             body,
             redirect: 'manual',
-            signal: AbortSignal.timeout(Math.ceil(this.#options.timeout * 1000)),
+            signal: AbortSignal.timeout(Math.min(Math.ceil(this.#options.timeout * 1000), LONGEST_TIMER)),
         });
 
         return new ApiResponse(response.status, response.headers, await response.text());
@@ -207,12 +213,31 @@ function backoff(attempt: number): number {
     return Math.min(8, 0.5 * 2 ** attempt) * (0.75 + Math.random() * 0.5);
 }
 
-/** Encode a request body as JSON. */
+/** Encode a request body as JSON, refusing an invalid date, which JSON would write as null. */
 function encode(body: object): string {
     try {
-        return JSON.stringify(body);
+        return JSON.stringify(body, function (this: Record<string, unknown>, key: string, value: unknown): unknown {
+            const original = this[key];
+
+            if (original instanceof Date) {
+                ensureValidDate(original, key);
+            }
+
+            return value;
+        });
     } catch (error) {
+        if (error instanceof InvalidArgumentError) {
+            throw error;
+        }
+
         throw new InvalidArgumentError(`The request could not be encoded as JSON: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+}
+
+/** Refuse a date that holds no time, such as one parsed from text it could not read. */
+function ensureValidDate(date: Date, key: string): void {
+    if (Number.isNaN(date.getTime())) {
+        throw new InvalidArgumentError(`The ${key} is not a valid date: pass a Date that holds a time, or a string such as "2026-12-31".`);
     }
 }
 
@@ -227,6 +252,7 @@ function appendQuery(search: URLSearchParams, key: string, value: unknown): void
             appendQuery(search, `${key}[]`, item);
         }
     } else if (value instanceof Date) {
+        ensureValidDate(value, key);
         search.append(key, value.toISOString());
     } else if (typeof value === 'boolean') {
         search.append(key, value ? '1' : '0');

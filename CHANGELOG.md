@@ -5,6 +5,9 @@ All notable changes to this library are documented here. It follows [Semantic Ve
 ## Unreleased
 
 - Doc comments: `PlanName` and `account.isPro()` no longer say Pro keeps no fee, since it keeps a lower processing fee, which `account.feePercent` gives; `apiKey.createdBy` names the member the key acts for, whoever made it or last gave it a sensitive permission; `members.remove()` also switches off the member's webhook endpoints and withdraws their invitations; `invitations.create()` invites in the name of the member the key acts for; and `invoices.void()` throws a `ConflictError` for an invoice with an underpaid charge or a transfer still confirming. Nothing changes at runtime.
+- An `idempotencyKey` of `null`, from plain JavaScript, counts as none, as `undefined` does: it went out as the key `"null"`, so unrelated writes on the same endpoint shared it and the second was answered with the first one's result or a `ConflictError`.
+- An invalid `Date`, such as `new Date('31/12/2026')`, throws an `InvalidArgumentError` before anything is sent: in a body it went out as `null`, so `expires_at` on `paymentLinks.update()` or `coupons.update()` cleared the expiry, and in a query such as `created_from` it threw a bare `RangeError`.
+- A `timeout` above 2,147,483 seconds, the longest a Node.js timer holds (about 24.8 days), waits that long instead of failing every request: such a timeout fired after a millisecond, and one above 4,294,967 seconds threw a `RangeError`.
 
 ## 0.2.11 - 2026-11-29
 
