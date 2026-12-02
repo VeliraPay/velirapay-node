@@ -59,8 +59,8 @@ export class Payout extends ApiResource {
 
     /**
      * What of the merchant's share was set aside for network costs, for a payout whose exact cost is not known when it is sent:
-     * ETH and the other EVM chains' own coins, and TRX. Null for older charges, the Bitcoin family,
-     * USDT and USDC forwarders and payouts not sent yet.
+     * ETH, TRX, and the other EVM chains' own coins when not received at a forwarder. Null for older charges,
+     * payouts not sent yet, the Bitcoin family and anything paid out through a forwarder.
      */
     readonly merchantNetworkReserve: NetworkReserve | null;
 

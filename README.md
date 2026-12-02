@@ -436,7 +436,7 @@ for (const coin of await velirapay.payouts.summary()) {
 }
 ```
 
-On charges quoted under [processing terms](#processing-terms), your share pays the network costs of passing it on. Where the exact cost is not known when the payout is sent, as for ETH and the other EVM chains' own coins and TRX, an estimate is set aside from your share first, and `payout.merchantNetworkReserve` says what became of it, in the payout's coin:
+On charges quoted under [processing terms](#processing-terms), your share pays the network costs of passing it on. Where the exact cost is not known when the payout is sent, as for ETH and TRX, and BNB, POL and ETH on Base and Arbitrum One when a payment was not received at a forwarder, an estimate is set aside from your share first, and `payout.merchantNetworkReserve` says what became of it, in the payout's coin:
 
 ```js
 payout.merchantNetworkReserve;
