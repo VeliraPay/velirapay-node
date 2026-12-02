@@ -2,7 +2,7 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.12 - 2026-12-02
 
 - Doc comments: `PlanName` and `account.isPro()` no longer say Pro keeps no fee, since it keeps a lower processing fee, which `account.feePercent` gives; `apiKey.createdBy` names the member the key acts for, whoever made it or last gave it a sensitive permission; `members.remove()` also switches off the member's webhook endpoints and withdraws their invitations; `invitations.create()` invites in the name of the member the key acts for; and `invoices.void()` throws a `ConflictError` for an invoice with an underpaid charge or a transfer still confirming. Nothing changes at runtime.
 - An `idempotencyKey` of `null`, from plain JavaScript, counts as none, as `undefined` does: it went out as the key `"null"`, so unrelated writes on the same endpoint shared it and the second was answered with the first one's result or a `ConflictError`.
