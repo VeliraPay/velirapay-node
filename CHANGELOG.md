@@ -2,6 +2,10 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Doc comments: `PlanName` and `account.isPro()` no longer say Pro keeps no fee, since it keeps a lower processing fee, which `account.feePercent` gives; `apiKey.createdBy` names the member the key acts for, whoever made it or last gave it a sensitive permission; `members.remove()` also switches off the member's webhook endpoints and withdraws their invitations; `invitations.create()` invites in the name of the member the key acts for; and `invoices.void()` throws a `ConflictError` for an invoice with an underpaid charge or a transfer still confirming. Nothing changes at runtime.
+
 ## 0.2.11 - 2026-11-29
 
 - Billing details: a customer's business name, tax or VAT number and billing address. `charge.customer`, in the API's answers and in every webhook's `data.charge.customer`, gains `businessName`, `taxId` and `address`, read after `name`: `address` is an `Address` (the class `account.business.address` uses, with `line1`, `line2`, `city`, `postalCode`, `state` and `country`) or `null` when none was given, `country` is an ISO 3166 two-letter code in capitals, `state` a code such as `TX` where the country's list knows it, and a European VAT number comes back in capitals with no separators and its country prefix, such as `DE123456789`. The `customer` parameter of `charges.create()` takes `business_name`, `tax_id` and `address` (typed as `AddressParams`, where `country` is required whenever another part is given).

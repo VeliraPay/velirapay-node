@@ -20,7 +20,7 @@ export class MemberService extends Service {
         return new Member(await this.request('PATCH', path('/v1/members/%s', id), params, options));
     }
 
-    /** Remove a member, which also revokes the API keys they made. An owner is never removed this way. */
+    /** Remove a member, which also revokes the API keys that act for them, switches off the webhook endpoints they added and withdraws the invitations they sent. An owner is never removed this way. */
     async remove(id: string, options?: RequestOptions): Promise<void> {
         await this.respond('DELETE', path('/v1/members/%s', id), undefined, options);
     }
@@ -38,7 +38,7 @@ export class InvitationService extends Service {
         yield* (await this.list(params)).autoPagingIterator();
     }
 
-    /** Email someone an invitation to join as an admin, finance, support or viewer, in the name of whoever made the API key. */
+    /** Email someone an invitation to join as an admin, finance, support or viewer, in the name of the member the API key acts for. */
     async create(params: InvitationCreateParams, options?: RequestOptions): Promise<Invitation> {
         return new Invitation(await this.request('POST', '/v1/invitations', params, options));
     }

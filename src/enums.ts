@@ -267,7 +267,7 @@ export const WebhookDeliveryStatus = Object.freeze({
 
 export type WebhookDeliveryStatus = (typeof WebhookDeliveryStatus)[keyof typeof WebhookDeliveryStatus];
 
-/** The plans an account can be on: Free keeps a fee of every payment, Pro keeps none. */
+/** The plans an account can be on: both keep a processing fee of every payment, Pro a lower one, such as 0.25% against Free's 1.75%. */
 export const PlanName = Object.freeze({
     Free: 'free',
     Pro: 'pro',

@@ -165,7 +165,7 @@ export class Account extends ApiResource {
         this.acceptedAssets = strings(meta, 'accepted_assets');
     }
 
-    /** Whether the account is on Pro, which keeps no fee. */
+    /** Whether the account is on Pro, which keeps a lower processing fee; feePercent gives it. */
     isPro(): boolean {
         return this.plan === PlanName.Pro;
     }

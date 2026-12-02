@@ -36,7 +36,7 @@ export class InvoiceService extends Service {
         return new Invoice(await this.request('POST', path('/v1/invoices/%s/send', id), undefined, options));
     }
 
-    /** Void an open invoice so it can no longer be paid. */
+    /** Void an open invoice so it can no longer be paid; one with an underpaid charge or a transfer still confirming throws a ConflictError. */
     async void(id: string, options?: RequestOptions): Promise<Invoice> {
         return new Invoice(await this.request('POST', path('/v1/invoices/%s/void', id), undefined, options));
     }

@@ -114,7 +114,7 @@ coins.currencies; // ["USD", "EUR", …], the currencies prices can be asked in
 
 Without `currency`, prices are in your account's default currency. The list is a single page.
 
-No charge, payment link or invoice asks for less than the lowest price of its currency: 0.50 in USD, EUR, GBP and CHF, 0.70 CAD, 0.80 AUD and 25.00 TRY, below which a payment is mostly network fees. Some coins start higher: USDT and USDC on Ethereum start at 10 of the token, because paying one out costs enough in gas that a smaller payment would leave you little. `minimumPrice` is the figure to check for each coin. A coin's own minimum is in the coin, so its `minimumPrice` moves a little with the market: leave some room. Below it, `charges.create()` throws a `ValidationError` on `amount` or `asset`.
+No charge, payment link or invoice asks for less than the lowest price of its currency: 0.50 in USD, EUR, GBP and CHF, 0.70 CAD, 0.80 AUD and 25.00 TRY, below which a payment is mostly network fees. Some coins start higher: USDT and USDC on Ethereum start where the gas of paying one out stays within the limit on network costs, at today's gas price and never above 10 of the token, and Bitcoin, Litecoin, Dogecoin and Bitcoin Cash where the payout's own network fee does. `minimumPrice` is the figure to check for each coin. A coin's own minimum is in the coin, so its `minimumPrice` moves a little with the market: leave some room. Below it, `charges.create()` throws a `ValidationError` on `amount` or `asset`.
 
 A coin is only offered while VeliraPay can also pay it out, and a network can be switched off, so `asset` takes any [`Asset`](#constants) value but not every one can be paid in at any given time. `account.acceptedAssets` lists the coins your account takes right now ([Your account](#your-account)). The coins on BNB Chain, Base, Arbitrum One and Polygon are offered in live mode only.
 
@@ -231,7 +231,7 @@ await velirapay.charges.recordRefund('k3v9x2m7q8wz', {
 });
 ```
 
-`accept()` throws a `ConflictError` while a payment to an underpaid charge is still confirming, and for a charge that is neither underpaid nor late. A late payment on top of a charge that is already paid is counted on its own. `recordRefund()` only records what you sent: the transfer itself is yours to make. An underpaid charge or a late payment has to be accepted before it can be refunded, or `recordRefund()` throws a `ValidationError` on `amount` saying so, and the network surcharge is never refundable.
+`accept()` throws a `ConflictError` while a payment to an underpaid charge is still confirming, for a charge that is neither underpaid nor late, when what arrived does not cover the processing fee and leave you a payout, and when the charge changed while it was being accepted. A late payment on top of a charge that is already paid is counted on its own. `recordRefund()` only records what you sent: the transfer itself is yours to make. An underpaid charge or a late payment has to be accepted before it can be refunded, or `recordRefund()` throws a `ValidationError` on `amount` saying so, and the network surcharge is never refundable.
 
 ### Paid in the other coin
 
@@ -648,7 +648,7 @@ await velirapay.webhookEndpoints.retryDelivery(endpoint.id, '9d2e0b8a-0000-4000-
 await velirapay.webhookEndpoints.delete(endpoint.id);
 ```
 
-An account can have 10 endpoints in each mode. Adding an endpoint, giving one a new `url`, `verify()`, `test()` and `retryDelivery()` each send the endpoint a request, so together they are limited to 10 a minute per key. Past that the API answers 429: a short wait is [retried](#retries-and-idempotency) for you, and a longer one throws a `RateLimitError` whose `retryAfter()` says how many seconds to wait.
+An account can have 10 endpoints in each mode, at most 3 of them on one host; one more throws a `ValidationError` on `url`. Adding an endpoint, giving one a new `url`, `verify()`, `test()` and `retryDelivery()` each send the endpoint a request, so together they are limited to 10 a minute per key. Past that the API answers 429: a short wait is [retried](#retries-and-idempotency) for you, and a longer one throws a `RateLimitError` whose `retryAfter()` says how many seconds to wait.
 
 **When the answer that carries a secret is lost.** The API never keeps the answers of `create()` and `rotateSecret()`, since they carry a secret it shows once. If one is lost on the way, a repeat with the same idempotency key, which is what the library's own [retry](#retries-and-idempotency) sends, throws a `ConflictError` whose `wasReplayed()` is `true`: the endpoint was added, or its secret rotated, but the secret cannot be shown again.
 
@@ -761,12 +761,12 @@ for (const member of await velirapay.members.list()) { // needs members:read
 
 await velirapay.invitations.create({ email: 'grace@example.com', role: MemberRole.Admin }); // needs members:write
 await velirapay.members.update('3', { role: MemberRole.Finance });
-await velirapay.members.remove('3'); // also revokes the API keys they made
+await velirapay.members.remove('3'); // also revokes the API keys that act for them, switches off their webhook endpoints and withdraws their invitations
 ```
 
 Owners and admins run everything. Finance creates charges, invoices, payment links and coupons, accepts short and late payments, records refunds and sees payouts; support looks up charges and customers, emails payment pages and invoices again and cancels charges; a viewer sees payments and payouts and changes nothing.
 
-`members:read` and `members:write` are sensitive. The roles are those of whoever made the key: an owner's or an admin's key invites people and cancels invitations, and only an owner's key changes a role or removes a member. Owners are never changed or removed this way and nobody is made one, so `MemberRole.Owner` only appears in answers: invitations and role changes take an `AssignableMemberRole`.
+`members:read` and `members:write` are sensitive. The role that counts is that of the member the key acts for, whoever made it or last gave it a sensitive permission: an owner's or an admin's key invites people and cancels invitations, and only an owner's key changes a role or removes a member. Owners are never changed or removed this way and nobody is made one, so `MemberRole.Owner` only appears in answers: invitations and role changes take an `AssignableMemberRole`.
 
 ## API keys
 
@@ -791,7 +791,7 @@ A key is made in the mode of the key that makes it. An account can have 10 keys 
 
 ## Pro
 
-Pro keeps no fee on your payments. A key with `billing:write`, which full access includes, can start paying for a month of it in crypto, with a live key:
+Pro keeps a lower processing fee of your payments than Free, such as 0.25% against 1.75%; `account.feePercent` gives your plan's, and `charge.processingTerms.percent` the one fixed on each charge. A key with `billing:write`, which full access includes, can start paying for a month of it in crypto, with a live key:
 
 ```js
 const payment = await velirapay.billing.startProPayment({ asset: 'BTC' });
@@ -825,7 +825,7 @@ payment.started;     // false when a payment in that coin was already waiting, w
 
 Each takes the parameters the [API reference](https://velirapay.com/docs) gives, typed, and answers with an object such as a `Charge`. `get('field')` reads an attribute this version of the library does not know yet, and `JSON.stringify()` gives the object as the API sent it. Objects have helpers such as `charge.isPaid()`.
 
-Most endpoints need a permission, which a key with full access has, except the sensitive ones: `activity:read`, `account:write`, `payment_settings:write`, `payout_addresses:write`, `webhook_endpoints:write`, `api_keys:read`, `api_keys:write`, `members:read` and `members:write`. Only a key made with them ticked has those, and only while whoever made it is still an owner or admin. A key without the permission an endpoint needs gets a `PermissionError` naming it.
+Most endpoints need a permission, which a key with full access has, except the sensitive ones: `activity:read`, `account:write`, `payment_settings:write`, `payout_addresses:write`, `webhook_endpoints:write`, `api_keys:read`, `api_keys:write`, `members:read` and `members:write`. Only a key made with them ticked has those, and only while the member it acts for, whoever made it or last gave it a sensitive permission, is still an owner or admin. A key without the permission an endpoint needs gets a `PermissionError` naming it.
 
 For an endpoint the library has no method for yet, send the request yourself: `await velirapay.request('GET', '/v1/charges', { per_page: 5 })` answers with the response, whose `json()` decodes it. Its parameters are sent as they are.
 
@@ -866,7 +866,7 @@ A failed request throws an error carrying the API's message. They are exported, 
 | `AuthenticationError` | The API key is missing, wrong or revoked (401). |
 | `PermissionError` | The API key may not do this (403): a restricted key without the permission the endpoint needs, such as `charges:write`, or a key used from an IP address it does not allow. The message names which. An owner or admin can change the key's permissions and addresses in the dashboard; the key itself stays the same. |
 | `NotFoundError` | The object does not exist, or belongs to the other mode (404). |
-| `ConflictError` | The object cannot make that change (409), such as canceling a charge once a transfer to it has been seen, accepting one that is neither underpaid nor late, or sending or voiding an invoice that is no longer open, or sending one that has expired. Also when an idempotency key was used for a different request, or is held by a request still being processed, which is [retried](#retries-and-idempotency) for you. `wasReplayed()` is `true` when the key belongs to a request that succeeded but whose answer carried a new API key or signing secret, which cannot be shown again. |
+| `ConflictError` | The object cannot make that change (409), such as canceling a charge once a transfer to it has been seen, accepting one that is neither underpaid nor late, sending or voiding an invoice that is no longer open, sending one that has expired, or voiding one with an underpaid charge or a transfer still confirming. Also when an idempotency key was used for a different request, or is held by a request still being processed, which is [retried](#retries-and-idempotency) for you. `wasReplayed()` is `true` when the key belongs to a request that succeeded but whose answer carried a new API key or signing secret, which cannot be shown again. |
 | `ValidationError` | The request has invalid fields (422). `errors()` lists them by field, and `firstError('amount')` gives the first message for one. |
 | `RateLimitError` | Too many requests (429), including a charge or invoice emailed again within 10 minutes, the hourly limit on emails to customers and the limit on new charges. `retryAfter()` says how many seconds to wait. |
 | `ServerError` | VeliraPay had a problem (5xx), such as no exchange rate being available to create a charge with (503). |

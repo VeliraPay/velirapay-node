@@ -24,7 +24,7 @@ export class ApiKey extends ApiResource {
     /** The addresses and ranges it may be used from, null for anywhere. */
     readonly allowedIps: string[] | null;
 
-    /** The name of the member who made it. */
+    /** The name of the member the key acts for: whoever made it, or whoever last gave it a sensitive permission; null when that member is gone. */
     readonly createdBy: string | null;
 
     /** When it last made a request. */
