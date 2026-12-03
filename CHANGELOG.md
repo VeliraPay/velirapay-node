@@ -2,6 +2,11 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- `paymentLinks.list()` takes `accepting_payments`: `true` for only the links a customer can pay on right now, `false` for only those that cannot (archived, past `expires_at` or at `max_payments`).
+- `overview.activePaymentLinks` now counts only the links a customer can pay on right now, as its doc comment already said: the API counted every link with the status active.
+
 ## 0.2.12 - 2026-12-02
 
 - Doc comments: `PlanName` and `account.isPro()` no longer say Pro keeps no fee, since it keeps a lower processing fee, which `account.feePercent` gives; `apiKey.createdBy` names the member the key acts for, whoever made it or last gave it a sensitive permission; `members.remove()` also switches off the member's webhook endpoints and withdraws their invitations; `invitations.create()` invites in the name of the member the key acts for; and `invoices.void()` throws a `ConflictError` for an invoice with an underpaid charge or a transfer still confirming. Nothing changes at runtime.
