@@ -14,7 +14,7 @@ test('the value sets the API uses have constants, in its order', () => {
     assert.deepEqual(Object.values(CheckoutLocale), ['en', 'fr', 'de', 'es', 'tr', 'pt', 'ru', 'ar']);
     assert.deepEqual(Object.values(QuestionType), ['text', 'textarea', 'number', 'email', 'phone', 'url', 'date', 'select', 'checkbox', 'country']);
     assert.deepEqual(Object.values(RefundRequestStatus), ['awaiting_address', 'awaiting_transfer', 'confirming', 'refunded', 'canceled', 'expired']);
-    assert.equal(Object.values(ActivityAction).length, 70);
+    assert.equal(Object.values(ActivityAction).length, 68);
     assert.equal(ActivityAction.SecondFactorRequirementChanged, 'team.second_factor_requirement_changed');
     assert.equal(ActivityAction.SocialAccountDisconnected, 'auth.social_disconnected');
     assert.equal(ActivityAction.TeamCreated, 'team.created');
@@ -30,8 +30,6 @@ test('the value sets the API uses have constants, in its order', () => {
     assert.equal(ActivityAction.ClaudeUnlinked, 'claude.unlinked');
     assert.equal(ActivityAction.RefundRequested, 'refund.requested');
     assert.equal(ActivityAction.RefundCanceled, 'refund.canceled');
-    assert.equal(ActivityAction.AccountingConnected, 'accounting.connected');
-    assert.equal(ActivityAction.AccountingDisconnected, 'accounting.disconnected');
 });
 
 test('every constant is frozen', () => {

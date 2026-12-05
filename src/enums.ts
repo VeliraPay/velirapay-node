@@ -367,8 +367,6 @@ export const ActivityAction = Object.freeze({
     PersonalDataExported: 'auth.data_exported',
     ClaudeLinked: 'claude.linked',
     ClaudeUnlinked: 'claude.unlinked',
-    AccountingConnected: 'accounting.connected',
-    AccountingDisconnected: 'accounting.disconnected',
 } as const);
 
 export type ActivityAction = (typeof ActivityAction)[keyof typeof ActivityAction];

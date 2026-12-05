@@ -799,7 +799,7 @@ const payment = await velirapay.billing.startProPayment({ asset: 'BTC' });
 payment.checkoutUrl; // where to pay the month
 payment.price;       // in payment.currency
 payment.assetAmount; // what to send, in the coin
-payment.started;     // false when a payment in that coin was already waiting, which it answers with
+payment.started;     // false when it answers with a payment already waiting: in that coin, or in its own once something was sent to it
 ```
 
 ## What the client covers
