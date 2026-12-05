@@ -17,10 +17,10 @@ export class Event extends ApiResource {
     /** When it happened. */
     readonly createdAt: Date | null;
 
-    /** The charge the event is about, as it is now, with its checkout page but without its timeline. */
+    /** The charge the event is about, as it stood when the event happened (as it is now for events recorded before the API kept snapshots), with its checkout page but without its timeline. */
     readonly charge: ApiCharge | null;
 
-    /** The invoice the event is about. */
+    /** The invoice the event is about, as it stood when the event happened (as it is now for events recorded before the API kept snapshots). */
     readonly invoice: Invoice | null;
 
     constructor(attributes: Attributes) {

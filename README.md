@@ -486,7 +486,7 @@ const detected = await velirapay.events.list({ type: EventType.ChargePaymentDete
 const event = await velirapay.events.retrieve('9b1f7a3e-2c4d-4e8f-a6b0-1d2c3e4f5a6b');
 event.is(EventType.ChargePaid);
 event.details; // what was recorded, such as the amount and txid of a payment or a refund
-event.charge;  // the charge as it is now, without its timeline
+event.charge;  // the charge as it stood when the event happened, without its timeline
 ```
 
 ## Webhooks
@@ -955,6 +955,7 @@ Keys starting with `vp_test_` work in test mode: charges are paid with test coin
 velirapay.isTestMode(); // read from the key's prefix
 
 // Pay a test charge without any coins: it becomes paid, and the webhooks and emails go out as for a real payment.
+// On a test charge that expired or was canceled, the payment arrives late and waits for charges.accept(). An amount with more decimal places than the coin has is refused.
 await velirapay.charges.simulate('k3v9x2m7q8wz');
 await velirapay.charges.simulate('k3v9x2m7q8wz', { amount: '0.001' }); // less than is due, to try an underpayment
 ```

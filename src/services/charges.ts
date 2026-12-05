@@ -102,7 +102,7 @@ export class ChargeService extends Service {
         return apiCharge(await this.request('POST', path('/v1/charges/%s/accept', id), undefined, options));
     }
 
-    /** Pay a test-mode charge without coins, in full or by a chosen amount in the charge's coin. */
+    /** Pay a test-mode charge without coins, in full or by a chosen amount in the charge's coin, with no more decimal places than the coin has. On a charge that expired or was canceled, the payment arrives late, held for accept(). */
     async simulate(id: string, params: SimulateParams = {}, options?: RequestOptions): Promise<ApiCharge> {
         return apiCharge(await this.request('POST', path('/v1/charges/%s/simulate', id), Object.keys(params).length === 0 ? undefined : withDecimalAmounts(params, 'amount'), options));
     }

@@ -245,7 +245,7 @@ export type PaymentLinkUpdateParams = Partial<PaymentLinkCreateParams>;
 
 export interface PaymentLinkListParams extends PageParams {
     status?: OrString<PaymentLinkStatus>;
-    /** true for only the links a customer can pay on right now, false for only those that cannot: archived, past expires_at or at max_payments. */
+    /** true for only the links taking payments (active, not past expires_at and short of max_payments in paid charges), false for only those that cannot: archived, past expires_at or at max_payments. */
     accepting_payments?: boolean;
     search?: string;
 }
