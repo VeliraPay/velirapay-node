@@ -2,6 +2,10 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Added: ZEC (Zcash, transparent addresses, live mode only) and the zcash payout-address network. `Asset.ZEC` is Zcash on its transparent addresses, with 8 decimals and the network name `Zcash`, and `AddressNetwork.Zcash` (`zcash`) takes a transparent payout address, `t1…` or `t3…`, or the `tex1…` an exchange gives (ZIP 320); the API refuses shielded and unified addresses (`z…`, `u1…`). Like BNB Chain, Base, Arbitrum One and Polygon, Zcash has no test mode, so ZEC can only be used with a live key. Nothing else changes.
+
 ## 0.2.13 - 2026-12-08
 
 - Who pays the processing fee, typed by the new `FeePayer` constants (`merchant`, `customer`). `charges.create()`, `paymentLinks.create()` and `update()` and `invoices.create()` take `processing_fee_paid_by`, and `account.update()` takes it under `checkout`: `customer` has the customer pay VeliraPay's processing fee on top of the price, which leaves you the whole price before network costs, while `merchant`, the default, takes it out of what you are paid, as before. A charge left without one takes its payment link's or invoice's, or else the account's. On a charge, a payment link or an invoice `null` means the same as leaving it out, and on `paymentLinks.update()` it sets the link back to the account's default; the account's own always has a value, so it takes no `null`.

@@ -4,7 +4,7 @@ import { PayoutAddress } from '../resources/payout.ts';
 import { list, path, Service } from './service.ts';
 
 /**
- * The /v1/payout-addresses endpoints, one address per network family: bitcoin, litecoin, dogecoin, bitcoincash, evm (Ethereum),
+ * The /v1/payout-addresses endpoints, one address per network family: bitcoin, litecoin, dogecoin, bitcoincash, zcash, evm (Ethereum),
  * bsc (BNB Chain), base, arbitrum, polygon, tron, monero or solana, as the AddressNetwork values name them.
  * Reading needs payout_addresses:read; changing needs payout_addresses:write and an owner's switch under Payment settings.
  */
