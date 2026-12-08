@@ -2,7 +2,7 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.14 - 2026-12-08
 
 - Added: ZEC (Zcash, transparent addresses, live mode only) and the zcash payout-address network. `Asset.ZEC` is Zcash on its transparent addresses, with 8 decimals and the network name `Zcash`, and `AddressNetwork.Zcash` (`zcash`) takes a transparent payout address, `t1…` or `t3…`, or the `tex1…` an exchange gives (ZIP 320); the API refuses shielded and unified addresses (`z…`, `u1…`). Like BNB Chain, Base, Arbitrum One and Polygon, Zcash has no test mode, so ZEC can only be used with a live key. Nothing else changes.
 
