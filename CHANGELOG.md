@@ -2,7 +2,7 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.13 - 2026-12-08
 
 - Who pays the processing fee, typed by the new `FeePayer` constants (`merchant`, `customer`). `charges.create()`, `paymentLinks.create()` and `update()` and `invoices.create()` take `processing_fee_paid_by`, and `account.update()` takes it under `checkout`: `customer` has the customer pay VeliraPay's processing fee on top of the price, which leaves you the whole price before network costs, while `merchant`, the default, takes it out of what you are paid, as before. A charge left without one takes its payment link's or invoice's, or else the account's. On a charge, a payment link or an invoice `null` means the same as leaving it out, and on `paymentLinks.update()` it sets the link back to the account's default; the account's own always has a value, so it takes no `null`.
 - `charge.processingFeePaidBy`, a `FeePayer` value fixed when the charge was made, and `charge.processingSurcharge`, what of `assetAmount` the customer pays on top of the price for the fee when they pay it, worked out from the rate in `processingTerms` so that what is left once the fee is taken is the whole price, and `null` while you pay it. `fiatAmount` stays your price. Both are read the same in the API's answers, the charges events carry and webhooks, where `processingSurcharge` carries all 18 decimal places as `networkSurcharge` does; a payload that leaves them out, such as the dashboard's test delivery, reads as `'merchant'` and `null`.
