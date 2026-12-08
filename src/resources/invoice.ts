@@ -1,4 +1,4 @@
-import { InvoiceStatus, type Asset, type ChargeStatus, type Currency, type OrString } from '../enums.ts';
+import { InvoiceStatus, type Asset, type ChargeStatus, type Currency, type FeePayer, type OrString } from '../enums.ts';
 import { Address } from './account.ts';
 import { ApiResource, bool, date, nullableBool, nullableString, object, objects, records, string, type Attributes } from './api-resource.ts';
 
@@ -44,6 +44,12 @@ export class Invoice extends ApiResource {
 
     /** Whether the invoice's page asks the customer for their billing details. */
     readonly collectBillingDetails: boolean;
+
+    /**
+     * One of the FeePayer values: who pays the processing fee once the customer picks a coin; customer has it added on top of the total,
+     * and the charge carries it as processingSurcharge. Null follows the account's default (checkout.processingFeePaidBy) as it is when the customer pays.
+     */
+    readonly processingFeePaidBy: OrString<FeePayer> | null;
 
     /** A note shown on the invoice. */
     readonly memo: string | null;
@@ -121,6 +127,7 @@ export class Invoice extends ApiResource {
         this.customerTaxId = nullableString(attributes, 'customer_tax_id');
         this.customerAddress = object(attributes, 'customer_address', (address) => new Address(address));
         this.collectBillingDetails = bool(attributes, 'collect_billing_details');
+        this.processingFeePaidBy = nullableString(attributes, 'processing_fee_paid_by');
         this.memo = nullableString(attributes, 'memo');
         this.amount = string(attributes, 'amount', '0');
         this.currency = string(attributes, 'currency');

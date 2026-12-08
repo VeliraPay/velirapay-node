@@ -2,6 +2,7 @@ import {
     AccountType,
     BusinessType,
     CheckoutAppearance,
+    FeePayer,
     Industry,
     Mode,
     MonthlyVolume,
@@ -17,6 +18,8 @@ import { ApiResource, bool, date, isRecord, map, nullableString, oneOf, string, 
 export interface AccountCheckout {
     /** One of the CheckoutAppearance values: auto, light or dark. */
     appearance: OrString<CheckoutAppearance>;
+    /** One of the FeePayer values: who pays the processing fee when a charge, payment link or invoice does not say; merchant by default. */
+    processingFeePaidBy: OrString<FeePayer>;
     /** The order coins are listed in. */
     coinOrder: OrString<Asset>[];
     /** The coin the checkout starts on, or null when the merchant has not picked one. */
@@ -93,7 +96,7 @@ export class Account extends ApiResource {
     /** When Pro ends, or null while it renews, has no end or the account is on the free plan. */
     readonly proEndsAt: Date | null;
 
-    /** The checkout's appearance, coin order, default coin and defaults. */
+    /** The checkout's appearance, who pays the processing fee by default, coin order, default coin and defaults. */
     readonly checkout: AccountCheckout | null;
 
     /** The invoice numbering, footer and business details settings. */
@@ -145,6 +148,7 @@ export class Account extends ApiResource {
         this.proEndsAt = date(plan, 'pro_ends_at');
         this.checkout = isRecord(checkout) ? {
             appearance: string(checkout, 'appearance', CheckoutAppearance.Auto),
+            processingFeePaidBy: string(checkout, 'processing_fee_paid_by', FeePayer.Merchant),
             coinOrder: strings(checkout, 'coin_order'),
             defaultCoin: nullableString(checkout, 'default_coin'),
             successUrl: nullableString(checkout, 'success_url'),

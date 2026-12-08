@@ -43,7 +43,7 @@ export class ChargeService extends Service {
         return apiCharge(await this.request('POST', path('/v1/charges/%s/cancel', id), undefined, options));
     }
 
-    /** Record a refund you sent the customer from your own wallet. An underpaid charge or a late payment is accepted first, and the network surcharge is never refundable. */
+    /** Record a refund you sent the customer from your own wallet. An underpaid charge or a late payment is accepted first, and neither the network surcharge nor a processing fee the customer paid is ever refundable. */
     async recordRefund(id: string, params: RefundParams, options?: RequestOptions): Promise<ApiCharge> {
         return apiCharge(await this.request('POST', path('/v1/charges/%s/refunds', id), withDecimalAmounts(params, 'amount'), options));
     }

@@ -1,4 +1,4 @@
-import { ChargeStatus, QuestionType, type Asset, type Currency, type OrString } from '../enums.ts';
+import { ChargeStatus, FeePayer, QuestionType, type Asset, type Currency, type OrString } from '../enums.ts';
 import { Address } from './account.ts';
 import { ApiResource, bool, date, int, isRecord, map, nullableInt, nullableString, object, objects, records, reference, string, type Attributes } from './api-resource.ts';
 
@@ -31,7 +31,7 @@ export interface OriginalQuote {
 
 /** The processing fee fixed when a charge was quoted. */
 export interface ProcessingTerms {
-    /** The processing fee, in percent of what the charge takes in, such as "1.75". */
+    /** The processing fee, in percent of what the charge takes in, such as "1.75": the processing surcharge included, the network surcharge left out. */
     percent: string;
     /** The most forwarding a managed payment to you may cost, in percent of your share; a payout that would cost more waits. */
     maxForwardingPercent: number;
@@ -60,7 +60,7 @@ export class Charge extends ApiResource {
     /** The merchant's description of the charge. */
     readonly description: string | null;
 
-    /** What the customer owes, in fiat. */
+    /** What the customer owes, in fiat: your price, before any processing fee they pay on top (see processingSurcharge). */
     readonly fiatAmount: string;
 
     /** The fiat currency, such as "USD". */
@@ -72,11 +72,23 @@ export class Charge extends ApiResource {
      */
     readonly asset: OrString<Asset>;
 
-    /** The exact amount of the coin to send, in the charge's current coin. */
+    /** The exact amount of the coin to send, in the charge's current coin, with the network surcharge and the processing surcharge where the charge has them. */
     readonly assetAmount: string;
 
     /** What of assetAmount the customer pays on top of the price for the network, which VeliraPay keeps; null for a coin without one. */
     readonly networkSurcharge: string | null;
+
+    /**
+     * What of assetAmount the customer pays on top of the price for the processing fee, when processingFeePaidBy is customer, worked out from
+     * the rate in processingTerms so that what is left once the fee is taken is the whole price; VeliraPay keeps it. Null while you pay the fee.
+     */
+    readonly processingSurcharge: string | null;
+
+    /**
+     * One of the FeePayer values: who pays the processing fee on this charge, merchant or customer, fixed when the charge was made from the
+     * request's choice, or else its payment link's or invoice's, or else the account's. "merchant" in a payload that leaves it out, such as a test delivery's.
+     */
+    readonly processingFeePaidBy: OrString<FeePayer>;
 
     /** The processing fee fixed when the charge was quoted; null for older charges and for VeliraPay's own billing. */
     readonly processingTerms: ProcessingTerms | null;
@@ -181,6 +193,8 @@ export class Charge extends ApiResource {
         this.asset = string(attributes, 'asset');
         this.assetAmount = string(attributes, 'asset_amount', '0');
         this.networkSurcharge = nullableString(attributes, 'network_surcharge');
+        this.processingSurcharge = nullableString(attributes, 'processing_surcharge');
+        this.processingFeePaidBy = string(attributes, 'processing_fee_paid_by', FeePayer.Merchant);
         this.processingTerms = isRecord(processingTerms) ? {
             percent: string(processingTerms, 'percent', '0'),
             maxForwardingPercent: int(processingTerms, 'max_forwarding_percent'),

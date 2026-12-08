@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Asset, Charge, ChargeStatus, InvalidArgumentError } from '../src/index.ts';
+import { Asset, Charge, ChargeStatus, FeePayer, InvalidArgumentError } from '../src/index.ts';
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('a charge is created', async () => {
@@ -183,6 +183,28 @@ test('a charge with a network surcharge says so', () => {
     const tron = new Charge({ ...fixture('legacy_charge'), asset: 'USDT_TRON', asset_amount: '52.50', network_surcharge: '2.50' });
 
     assert.equal(tron.networkSurcharge, '2.50');
+});
+
+test('a charge whose customer pays the processing fee says how much it adds, and one that leaves it out reads as the merchant paying', () => {
+    const surcharged = new Charge({ ...fixture('legacy_charge'), asset_amount: '0.0025063', processing_surcharge: '0.0000063', processing_fee_paid_by: 'customer' });
+    const older = new Charge(fixture('legacy_charge'));
+
+    assert.equal(surcharged.processingSurcharge, '0.0000063');
+    assert.equal(surcharged.processingFeePaidBy, FeePayer.Customer);
+    assert.equal(surcharged.fiatAmount, '150.00');
+    assert.equal(older.processingSurcharge, null);
+    assert.equal(older.processingFeePaidBy, FeePayer.Merchant);
+});
+
+test('who pays the processing fee is sent with a new charge, null included', async () => {
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201);
+    const velirapay = client(http);
+
+    await velirapay.charges.create({ asset: 'BTC', amount: '150.00', currency: 'EUR', processing_fee_paid_by: FeePayer.Customer });
+    assert.equal(((await body(http.lastRequest())) as Record<string, unknown>)['processing_fee_paid_by'], 'customer');
+
+    await velirapay.charges.create({ asset: 'BTC', payment_link: 'p4n8r2t6y1ua', processing_fee_paid_by: null });
+    assert.deepEqual(await body(http.lastRequest()), { asset: 'BTC', payment_link: 'p4n8r2t6y1ua', processing_fee_paid_by: null });
 });
 
 test('a charge quoted again in the coin that arrived keeps its first quote, beside its processing terms', async () => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Asset, EventType, InvalidArgumentError, SignatureVerificationError, Webhook, WebhookEvent } from '../src/index.ts';
+import { Asset, EventType, FeePayer, InvalidArgumentError, SignatureVerificationError, Webhook, WebhookEvent } from '../src/index.ts';
 import { payload } from './support.ts';
 
 const SECRET = 'whsec_2b7Qf9LkXw3NcR8vT1mZ5pYs0HdJ4gUe6AoKiVbE';
@@ -130,6 +130,25 @@ test('a late payment to a charge quoted again in the coin that arrived carries i
         exchangeRate: '0.300000000000000000',
         switchedAt: new Date('2026-11-14T12:05:49Z'),
     });
+});
+
+test('deliveries say who pays the processing fee, and a charge whose customer pays it carries the surcharge, untrimmed', () => {
+    const charged = JSON.parse(payload('legacy_webhook_charge')) as { data: { charge: Record<string, unknown> } };
+    charged.data.charge['processing_surcharge'] = '0.000006300000000000';
+    charged.data.charge['processing_fee_paid_by'] = 'customer';
+    const invoiced = JSON.parse(payload('legacy_webhook_invoice')) as { data: { invoice: Record<string, unknown> } };
+    invoiced.data.invoice['processing_fee_paid_by'] = 'customer';
+    const [rawCharge, rawInvoice] = [JSON.stringify(charged), JSON.stringify(invoiced)];
+
+    const charge = Webhook.constructEvent(rawCharge, Webhook.signatureHeader(rawCharge, SECRET), SECRET).charge;
+    const invoice = Webhook.constructEvent(rawInvoice, Webhook.signatureHeader(rawInvoice, SECRET), SECRET).invoice;
+
+    assert.equal(charge?.processingFeePaidBy, FeePayer.Customer);
+    assert.equal(charge?.processingSurcharge, '0.000006300000000000');
+    assert.equal(invoice?.processingFeePaidBy, FeePayer.Customer);
+    assert.equal(signed('legacy_webhook_charge').charge?.processingFeePaidBy, FeePayer.Merchant);
+    assert.equal(signed('legacy_webhook_charge').charge?.processingSurcharge, null);
+    assert.equal(signed('legacy_webhook_invoice').invoice?.processingFeePaidBy, null);
 });
 
 test('a payout delivery carries the charge and its payout', () => {
@@ -386,6 +405,8 @@ test('test deliveries from the dashboard are flagged', () => {
     assert.equal(event.test, true);
     assert.equal(event.eventId, null);
     assert.equal(event.charge?.id, 'testab12cd34');
+    assert.equal(event.charge?.processingFeePaidBy, FeePayer.Merchant);
+    assert.equal(event.charge?.processingSurcharge, null);
 });
 
 test('the verification challenge is recognised and answered', () => {

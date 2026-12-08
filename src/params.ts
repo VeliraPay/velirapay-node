@@ -9,6 +9,7 @@ import type {
     CheckoutLocale,
     Currency,
     EventType,
+    FeePayer,
     Industry,
     InvoiceStatus,
     Mode,
@@ -98,6 +99,11 @@ export interface ChargeCreateParams {
     success_url?: string | null;
     cancel_url?: string | null;
     success_message?: string | null;
+    /**
+     * Who pays the processing fee: customer adds it on top of the price, and the charge says how much as processingSurcharge.
+     * Left out or null, the payment link's choice or else the account's default (checkout.processing_fee_paid_by) applies.
+     */
+    processing_fee_paid_by?: OrString<FeePayer> | null;
     /** Email the customer the payment page straight away. */
     send_email?: boolean;
 }
@@ -125,7 +131,7 @@ export interface SimulateParams {
 }
 
 export interface RefundRequestCreateParams {
-    /** In the charge's coin, at most what is still refundable: what was counted towards the charge, less its network surcharge, earlier refunds and what other open refund requests set aside. */
+    /** In the charge's coin, at most what is still refundable: what was counted towards the charge, less its network surcharge and any processing fee the customer paid, earlier refunds and what other open refund requests set aside. */
     amount: Amount;
     reason?: string | null;
     /** Where the refund goes, when the customer already gave you an address on the charge's network; left out, the customer is asked for one. */
@@ -167,6 +173,8 @@ export interface InvoiceCreateParams {
     customer_address?: AddressParams | null;
     /** Ask the customer for their billing details on the invoice's page. */
     collect_billing_details?: boolean;
+    /** Who pays the processing fee once the customer picks a coin: customer adds it on top of the total. Null follows the account's default (checkout.processing_fee_paid_by) as it is when the customer pays. */
+    processing_fee_paid_by?: OrString<FeePayer> | null;
     currency: OrString<Currency>;
     /** A single total, instead of items. */
     amount?: Amount;
@@ -234,6 +242,8 @@ export interface PaymentLinkCreateParams {
     require_email?: boolean;
     /** Ask the customer for a business name, a tax or VAT number and a billing address at checkout. */
     collect_billing_details?: boolean;
+    /** Who pays the processing fee on the link's payments: customer adds it on top of the price at checkout. Null follows the account's default (checkout.processing_fee_paid_by) as it is when each customer pays; on update, null sets the link back to it. */
+    processing_fee_paid_by?: OrString<FeePayer> | null;
     success_message?: string | null;
     /** Up to ten questions; on update, they replace every question the link asks. */
     custom_fields?: CheckoutQuestionParams[];
@@ -368,6 +378,8 @@ export interface AccountUpdateParams {
     brand_color?: string | null;
     checkout?: {
         appearance?: OrString<CheckoutAppearance>;
+        /** Who pays the processing fee when a charge, payment link or invoice does not say; it always has a value, so null is refused. */
+        processing_fee_paid_by?: OrString<FeePayer>;
         coin_order?: OrString<Asset>[];
         default_coin?: OrString<Asset> | null;
         success_url?: string | null;

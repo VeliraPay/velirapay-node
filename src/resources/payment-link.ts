@@ -1,4 +1,4 @@
-import { PaymentLinkStatus, PricingType, QuestionType, type Asset, type Currency, type OrString } from '../enums.ts';
+import { PaymentLinkStatus, PricingType, QuestionType, type Asset, type Currency, type FeePayer, type OrString } from '../enums.ts';
 import { ApiResource, bool, date, int, nullableInt, nullableString, nullableStrings, records, string, strings, type Attributes } from './api-resource.ts';
 
 /** A question a payment link's checkout asks, with its settings: those its type does not use are null. */
@@ -73,6 +73,12 @@ export class PaymentLink extends ApiResource {
     /** Whether the checkout asks the customer for their billing details: a business name, a tax or VAT number and a billing address. */
     readonly collectBillingDetails: boolean;
 
+    /**
+     * One of the FeePayer values: who pays the processing fee on the link's payments; customer has it added on top of the price at checkout,
+     * and each charge carries it as processingSurcharge. Null follows the account's default (checkout.processingFeePaidBy) as it is when each customer pays.
+     */
+    readonly processingFeePaidBy: OrString<FeePayer> | null;
+
     /** The questions the checkout asks. */
     readonly customFields: CheckoutQuestion[];
 
@@ -119,6 +125,7 @@ export class PaymentLink extends ApiResource {
         this.collectName = bool(attributes, 'collect_name');
         this.requireEmail = bool(attributes, 'require_email');
         this.collectBillingDetails = bool(attributes, 'collect_billing_details');
+        this.processingFeePaidBy = nullableString(attributes, 'processing_fee_paid_by');
         this.customFields = records(attributes, 'custom_fields').map((field) => ({
             label: string(field, 'label'),
             type: string(field, 'type', QuestionType.Text),

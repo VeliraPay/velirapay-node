@@ -211,9 +211,25 @@ The customer also comes back with what VeliraPay works out from the IP address, 
 
 Passing a payment on costs the same whatever its size on some networks, so the customer pays that part: a charge in USDT on Tron (`Asset.USDT_TRON`) asks for 2.50 USDT on top of the price. The coin says so before it is chosen, as `coin.networkSurcharge` from `assets.list()`, so tell the customer; the checkout does. A charge counts it in `assetAmount` and gives it again as `charge.networkSurcharge`, which is `null` for every coin without one. VeliraPay keeps it: it is not part of your payout, and a refund can never include it.
 
+### Who pays the processing fee
+
+You pay the processing fee unless you say otherwise: it is taken from what arrives, at the rate in `charge.processingTerms`, and the rest is yours. Pass `processing_fee_paid_by: FeePayer.Customer` (`'customer'`) to `charges.create()`, or set it on a payment link, an invoice or the account's checkout, to have the customer pay it on top of the price instead. The charge then asks for the smallest amount that leaves you the whole price once the fee is taken, counts what that adds in `assetAmount` and gives it again as `charge.processingSurcharge`, and `fiatAmount` stays your price:
+
+```js
+import { FeePayer } from 'velirapay';
+
+const charge = await velirapay.charges.create({ amount: '150.00', currency: 'USD', asset: 'BTC', processing_fee_paid_by: FeePayer.Customer });
+
+charge.processingFeePaidBy; // "customer"
+charge.processingSurcharge; // what of assetAmount pays the fee, or null while you pay it
+charge.fiatAmount;          // "150.00", your price
+```
+
+`charge.processingFeePaidBy` is fixed when the charge is made: the request's choice, or else its payment link's or invoice's, or else the account's; it reads `"merchant"` in a payload that leaves it out, such as a test delivery's. `paymentLinks.create()`, `update()` and `invoices.create()` take `processing_fee_paid_by` too, read back as `link.processingFeePaidBy` and `invoice.processingFeePaidBy`, which are `null` while they follow the account's default, `account.checkout.processingFeePaidBy` (`"merchant"` unless changed with `account.update({ checkout: { processing_fee_paid_by: FeePayer.Customer } })`); `null` on `paymentLinks.update()` sets a link back to it. A short payment pays the fee on what actually arrived, so one you accept leaves you less than the price, and the network costs of passing a payment on still come from your share. Like the network surcharge, the processing fee a customer paid is VeliraPay's and a refund can never include it.
+
 ### Processing terms
 
-`charge.processingTerms` is the processing fee fixed when the charge was quoted: `percent`, such as `"1.75"`, of what it takes in, and `maxForwardingPercent`, such as `10`, the most passing a managed payment on to you may cost, in percent of your share; a payout that would cost more waits until it costs less. It is `null` for charges quoted before these terms existed and for VeliraPay's own billing.
+`charge.processingTerms` is the processing fee fixed when the charge was quoted: `percent`, such as `"1.75"`, of what it takes in (the processing surcharge included, the network surcharge left out), and `maxForwardingPercent`, such as `10`, the most passing a managed payment on to you may cost, in percent of your share; a payout that would cost more waits until it costs less. It is `null` for charges quoted before these terms existed and for VeliraPay's own billing.
 
 ## Short and late payments
 
@@ -231,7 +247,7 @@ await velirapay.charges.recordRefund('k3v9x2m7q8wz', {
 });
 ```
 
-`accept()` throws a `ConflictError` while a payment to an underpaid charge is still confirming, for a charge that is neither underpaid nor late, when what arrived does not cover the processing fee and leave you a payout, and when the charge changed while it was being accepted. A late payment on top of a charge that is already paid is counted on its own. `recordRefund()` only records what you sent: the transfer itself is yours to make. An underpaid charge or a late payment has to be accepted before it can be refunded, or `recordRefund()` throws a `ValidationError` on `amount` saying so, and the network surcharge is never refundable.
+`accept()` throws a `ConflictError` while a payment to an underpaid charge is still confirming, for a charge that is neither underpaid nor late, when what arrived does not cover the processing fee and leave you a payout, and when the charge changed while it was being accepted. A late payment on top of a charge that is already paid is counted on its own. `recordRefund()` only records what you sent: the transfer itself is yours to make. An underpaid charge or a late payment has to be accepted before it can be refunded, or `recordRefund()` throws a `ValidationError` on `amount` saying so, and neither the network surcharge nor a processing fee the customer paid is ever refundable.
 
 ### Paid in the other coin
 
@@ -565,7 +581,7 @@ Some things to know:
 - **Skip duplicates by event.** A retried delivery keeps its id (`event.id`, also the `X-VeliraPay-Delivery` header), but each endpoint gets its own copy of an event under its own id. `event.eventId` is the same on every copy and is the event's id in [`events.retrieve()`](#events), so `event.eventId ?? event.id` is the key to remember.
 - **Fulfil once.** A paid invoice sends both `charge.paid`, for the charge that paid it, and `invoice.paid`. Fulfil on one of them. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 - **Deliveries can arrive out of order.** When the order matters, fetch the current state, such as with `velirapay.charges.retrieve(event.charge.id)` once `event.charge` is not `null`, rather than trusting the payload.
-- **Test deliveries.** The dashboard's "Send test event" button and `webhookEndpoints.test()` send a sample `charge.paid` with `event.test` set to `true` and no `eventId`. Its charge is a made-up sample without many of a real one's fields, such as `transactions` and `customer`. An endpoint added in test mode receives the test-mode events, whose `event.mode` is `"test"`.
+- **Test deliveries.** The dashboard's "Send test event" button and `webhookEndpoints.test()` send a sample `charge.paid` with `event.test` set to `true` and no `eventId`. Its charge is a made-up sample without many of a real one's fields, such as `transactions` and `customer`, so its `processingFeePaidBy` reads `"merchant"` and its `processingSurcharge` `null`. An endpoint added in test mode receives the test-mode events, whose `event.mode` is `"test"`.
 
 `charge.payment_detected` arrives as soon as a transfer to a charge is seen, before it is confirmed: tell the customer, but do not fulfil. `charge.late_payment` arrives when a transfer reaches a charge that already expired, was canceled or was paid, or, once it has confirmed, when one tops up an underpaid charge after its rate lock ended. A late payment to an expired, canceled or underpaid charge waits for you to [accept it](#short-and-late-payments). Both events carry that transfer as `event.transaction`; for every other event it is `null`. A charge on Tron can also change coin once, from TRX to USDT or the other way round, when the customer [paid in the other coin](#paid-in-the-other-coin), so read `charge.asset` from each delivery rather than remembering the one the charge was created with.
 
@@ -573,7 +589,7 @@ Some things to know:
 
 The charge and invoice in a delivery are not quite the ones the API answers with:
 
-- A charge's coin amounts and exchange rate carry all 18 decimal places (`"0.002500000000000000"` rather than `"0.0025"`), and so do those of `charge.switchedFrom`. Compare amounts as numbers, not as strings.
+- A charge's coin amounts and exchange rate carry all 18 decimal places (`"0.002500000000000000"` rather than `"0.0025"`), `networkSurcharge` and `processingSurcharge` included, and so do those of `charge.switchedFrom`. Compare amounts as numbers, not as strings.
 - A charge has no `timeline`, `refunds`, `checkoutUrl`, `receiptUrl`, `successUrl`, `cancelUrl` or `successMessage`. It names its payment link with its title and its invoice with its number: `charge.paymentLink` and `charge.invoice` hold the codes, and `charge.paymentLinkTitle` and `charge.invoiceNumber` the rest, which are `null` on the API's charges.
 - An invoice is the one the API answers with. Deliveries made before 2026-11-15 left out its `expiresAt`, `overdue`, `documentUrl`, `successUrl`, `cancelUrl` and `successMessage`, which are then `null`.
 - `charge.refunded` carries no refund. Read its amount, txid and reason from the event: `(await velirapay.events.retrieve(eventId)).details`.
@@ -669,7 +685,7 @@ account.refundPolicyUrl;
 account.acceptedAssets;          // ["BTC", "ETH", …], the coins it takes right now, in the key's mode
 account.mode;                    // "live" or "test"
 account.type;                    // "personal" or "organization"
-account.checkout;                // appearance, coinOrder, defaultCoin, successUrl, cancelUrl, successMessage, hidePoweredBy
+account.checkout;                // appearance, processingFeePaidBy, coinOrder, defaultCoin, successUrl, cancelUrl, successMessage, hidePoweredBy
 account.invoices;                // numberPrefix, footer, showBusinessDetails
 account.checkoutLocale;          // the checkout's fallback language, or null for English
 account.invoiceReminders;
@@ -944,6 +960,7 @@ The values the API uses are in exported constants, each a frozen object with a t
 | `AccountType` | `personal`, `organization` |
 | `PlanName` | `free`, `pro` |
 | `CheckoutAppearance` | `auto`, `light`, `dark` |
+| `FeePayer` | `merchant`, `customer`: who pays the [processing fee](#who-pays-the-processing-fee) |
 | `CheckoutLocale` | `en`, `fr`, `de`, `es`, `tr`, `pt`, `ru`, `ar` |
 | `BusinessType`, `Industry`, `MonthlyVolume` | The [business details](#your-account) of an account |
 

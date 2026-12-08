@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Asset, PaymentLink, PricingType, QuestionType } from '../src/index.ts';
+import { Asset, FeePayer, PaymentLink, PricingType, QuestionType } from '../src/index.ts';
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('a payment link is created with its dates sent as ISO 8601', async () => {
@@ -135,6 +135,19 @@ test('a payment link asks for billing details when told to, and reads false with
 
     const { collect_billing_details: _collect, ...older } = fixture('payment_link');
     assert.equal(new PaymentLink(older).collectBillingDetails, false);
+});
+
+test('a payment link says who pays the processing fee, sends it, and clears it back to the account default with null', async () => {
+    const http = new MockFetch().json({ data: { ...fixture('payment_link'), processing_fee_paid_by: 'customer' } }, 201).json({ data: fixture('payment_link') });
+    const velirapay = client(http);
+
+    const link = await velirapay.paymentLinks.create({ title: 'Pro plan', pricing_type: PricingType.Fixed, currency: 'USD', amount: '10.00', processing_fee_paid_by: FeePayer.Customer });
+    assert.equal(((await body(http.lastRequest())) as Record<string, unknown>)['processing_fee_paid_by'], 'customer');
+    assert.equal(link.processingFeePaidBy, FeePayer.Customer);
+
+    const cleared = await velirapay.paymentLinks.update('p4n8r2t6y1ua', { processing_fee_paid_by: null });
+    assert.deepEqual(await body(http.lastRequest()), { processing_fee_paid_by: null });
+    assert.equal(cleared.processingFeePaidBy, null);
 });
 
 test('a payment link is archived and restored', async () => {

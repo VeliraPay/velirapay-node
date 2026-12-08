@@ -12,6 +12,7 @@ export {
     CheckoutLocale,
     Currency,
     EventType,
+    FeePayer,
     Industry,
     InvoiceStatus,
     MemberRole,

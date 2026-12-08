@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AccountType, ActivityAction, AddressNetwork, Asset, BusinessType, CheckoutAppearance, CheckoutLocale, Currency, Industry, Mode, MonthlyVolume, PlanName } from '../src/index.ts';
+import { AccountType, ActivityAction, AddressNetwork, Asset, BusinessType, CheckoutAppearance, CheckoutLocale, Currency, FeePayer, Industry, Mode, MonthlyVolume, PlanName } from '../src/index.ts';
 import { body, client, fixture, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('the account is retrieved with the coins it accepts', async () => {
@@ -66,13 +66,23 @@ test("the account's checkout, invoice and payment settings are read", async () =
     assert.equal(account.logoDarkUrl, 'https://acme.example/logo-dark.png');
     assert.equal(account.termsUrl, 'https://acme.example/terms');
     assert.equal(account.refundPolicyUrl, 'https://acme.example/refunds');
-    assert.deepEqual(account.checkout, { appearance: 'dark', coinOrder: ['BTC', 'ETH'], defaultCoin: 'LTC', successUrl: null, cancelUrl: null, successMessage: 'Thank you', hidePoweredBy: true });
+    assert.deepEqual(account.checkout, { appearance: 'dark', processingFeePaidBy: 'merchant', coinOrder: ['BTC', 'ETH'], defaultCoin: 'LTC', successUrl: null, cancelUrl: null, successMessage: 'Thank you', hidePoweredBy: true });
     assert.equal(account.checkout?.appearance, CheckoutAppearance.Dark);
     assert.equal(account.checkout?.defaultCoin, Asset.LTC);
     assert.deepEqual(account.invoices, { numberPrefix: 'BILL', footer: 'Thank you', showBusinessDetails: true });
     assert.equal(account.checkoutLocale, CheckoutLocale.French);
     assert.equal(account.invoiceReminders, true);
     assert.equal(account.apiPayoutAddressChanges, true);
+});
+
+test("the account's checkout says who pays the processing fee by default, and it is changed", async () => {
+    const account = fixture('legacy_account')['data'] as Record<string, unknown>;
+    const http = new MockFetch().json({ data: { ...account, checkout: { appearance: 'auto', processing_fee_paid_by: 'customer' } }, meta: { mode: 'live', accepted_assets: [] } });
+
+    const updated = await client(http).account.update({ checkout: { processing_fee_paid_by: FeePayer.Customer } });
+
+    assert.deepEqual(await body(http.lastRequest()), { checkout: { processing_fee_paid_by: 'customer' } });
+    assert.equal(updated.checkout?.processingFeePaidBy, FeePayer.Customer);
 });
 
 test('missing account settings have safe defaults', async () => {

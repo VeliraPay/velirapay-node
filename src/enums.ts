@@ -258,6 +258,14 @@ export const CheckoutAppearance = Object.freeze({
 
 export type CheckoutAppearance = (typeof CheckoutAppearance)[keyof typeof CheckoutAppearance];
 
+/** Who pays VeliraPay's processing fee: the merchant, out of what the account is paid, or the customer, on top of the price, which leaves the account the whole price before network costs. */
+export const FeePayer = Object.freeze({
+    Merchant: 'merchant',
+    Customer: 'customer',
+} as const);
+
+export type FeePayer = (typeof FeePayer)[keyof typeof FeePayer];
+
 /** Where a webhook delivery has got to. */
 export const WebhookDeliveryStatus = Object.freeze({
     Pending: 'pending',

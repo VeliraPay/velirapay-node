@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Invoice, InvoiceStatus } from '../src/index.ts';
+import { FeePayer, Invoice, InvoiceStatus } from '../src/index.ts';
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
 test('an invoice is created', async () => {
@@ -71,6 +71,17 @@ test("an invoice's billing details are sent, and read as null and false when it 
     assert.equal(bare.customerTaxId, null);
     assert.equal(bare.customerAddress, null);
     assert.equal(bare.collectBillingDetails, false);
+});
+
+test('an invoice says who pays the processing fee, sends it, and reads null when it follows the account default', async () => {
+    const http = new MockFetch().json({ data: { ...fixture('legacy_invoice'), processing_fee_paid_by: 'customer' } }, 201);
+    const sent = { customer_email: 'grace@example.com', currency: 'USD', amount: '99.99', processing_fee_paid_by: FeePayer.Customer };
+
+    const invoice = await client(http).invoices.create(sent);
+
+    assert.deepEqual(await body(http.lastRequest()), sent);
+    assert.equal(invoice.processingFeePaidBy, FeePayer.Customer);
+    assert.equal(new Invoice(fixture('legacy_invoice')).processingFeePaidBy, null);
 });
 
 test('an invoice is created with tax on its lines and a discount, numbers sent as decimal strings', async () => {

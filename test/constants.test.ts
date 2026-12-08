@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as velirapay from '../src/index.ts';
-import { AccountType, ActivityAction, AddressNetwork, CheckoutAppearance, CheckoutLocale, Currency, MemberRole, PlanName, QuestionType, RefundRequestStatus, WebhookDeliveryStatus } from '../src/index.ts';
+import { AccountType, ActivityAction, AddressNetwork, CheckoutAppearance, CheckoutLocale, Currency, FeePayer, MemberRole, PlanName, QuestionType, RefundRequestStatus, WebhookDeliveryStatus } from '../src/index.ts';
 
 test('the value sets the API uses have constants, in its order', () => {
     assert.deepEqual(Object.values(Currency), ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'TRY']);
     assert.deepEqual(Object.values(MemberRole), ['owner', 'admin', 'finance', 'support', 'viewer']);
     assert.deepEqual(Object.values(AddressNetwork), ['bitcoin', 'litecoin', 'dogecoin', 'bitcoincash', 'evm', 'bsc', 'base', 'arbitrum', 'polygon', 'tron', 'monero', 'solana']);
     assert.deepEqual(Object.values(CheckoutAppearance), ['auto', 'light', 'dark']);
+    assert.deepEqual(Object.values(FeePayer), ['merchant', 'customer']);
     assert.deepEqual(Object.values(WebhookDeliveryStatus), ['pending', 'succeeded', 'failed']);
     assert.deepEqual(Object.values(PlanName), ['free', 'pro']);
     assert.deepEqual(Object.values(AccountType), ['personal', 'organization']);
