@@ -2,6 +2,11 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## 0.2.15 - 2026-12-09
+
+- Added: `ActivityAction.RefundHashReleased` (`refund.hash_released`), logged when a refund request lets go of the transaction hash it was given because that hash came to stand for a payment, a payout or another refund of the account, so the refund waits for its transfer again.
+- Doc comments and the README say what a replayed conflict from `apiKeys.update()` and `members.update()` means: the API keeps no answer to either, since who may make the change is decided on every request, so a retry after a lost answer throws a `ConflictError` whose `wasReplayed()` is true. The change was made then, so read the key or the member again with `list()` rather than revoking the key or repeating the change. `ConflictError`, `wasReplayed()` and the `idempotencyKey` request option say so too. Nothing changes at runtime.
+
 ## 0.2.14 - 2026-12-08
 
 - Added: ZEC (Zcash, transparent addresses, live mode only) and the zcash payout-address network. `Asset.ZEC` is Zcash on its transparent addresses, with 8 decimals and the network name `Zcash`, and `AddressNetwork.Zcash` (`zcash`) takes a transparent payout address, `t1…` or `t3…`, or the `tex1…` an exchange gives (ZIP 320); the API refuses shielded and unified addresses (`z…`, `u1…`). Like BNB Chain, Base, Arbitrum One and Polygon, Zcash has no test mode, so ZEC can only be used with a live key. Nothing else changes.
