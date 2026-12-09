@@ -36,7 +36,9 @@ export interface RequestOptions {
      * that expired, needs a new key, or it gets the old charge back, and different serialized body bytes under the same key throw a ConflictError.
      * The answers that carry a new API key or webhook signing secret are the exception: they are never kept, so a repeat of
      * apiKeys.create(), webhookEndpoints.create() or rotateSecret() throws a ConflictError whose wasReplayed() is true, meaning the
-     * first one succeeded.
+     * first one succeeded. A change to an API key or a member is never kept either, since who may make it is decided on every request:
+     * a repeat of apiKeys.update() or members.update() throws the same, meaning the change was made, while apiKeys.revoke() and
+     * members.remove() return normally.
      */
     idempotencyKey?: string;
 }

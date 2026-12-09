@@ -75,7 +75,7 @@ export class NotFoundError extends ApiError {}
 
 /**
  * The object's state does not allow the action, or an idempotency key was reused for a different request, is held by one
- * still being processed, or belongs to a request that succeeded but whose answer carried a secret, which wasReplayed() tells (409).
+ * still being processed, or belongs to a request that succeeded but whose answer is never kept, which wasReplayed() tells (409).
  */
 export class ConflictError extends ApiError {
     /** The Idempotency-Key the request was sent with, the one the library made up included; null for a read, or with retries off and no key given. */
@@ -91,7 +91,8 @@ export class ConflictError extends ApiError {
      * a webhook endpoint, or rotated an endpoint's signing secret, whose answer is never kept because it carried the key or
      * secret. The library's own retry after a lost answer gets this too. The write was carried out, but its key or secret cannot be shown again.
      * A change to a member or an API key is answered this way too, since who may make it is decided on every request; apiKeys.revoke()
-     * and members.remove() take such an answer as done and return normally.
+     * and members.remove() take such an answer as done and return normally, while from apiKeys.update() or members.update() it means
+     * the change was made: read the key or member again with list() rather than revoking the key or repeating the change.
      */
     wasReplayed(): boolean {
         return this.response.wasReplayed();

@@ -26,7 +26,13 @@ export class ApiKeyService extends Service {
         return new ApiKey(await this.request('POST', '/v1/api-keys', params, options));
     }
 
-    /** Change a key's name, permissions or allowed_ips, only those given; null permissions gives full access and null allowed_ips anywhere. */
+    /**
+     * Change a key's name, permissions or allowed_ips, only those given; null permissions gives full access and null allowed_ips anywhere.
+     *
+     * The API keeps no answer to repeat, since who may make the change is decided on every request, so a retry after a lost answer, or a
+     * repeat under the same idempotency key, throws a ConflictError whose wasReplayed() is true. The change was made then: read the key
+     * again with list() rather than revoking it or repeating the change.
+     */
     async update(id: string, params: ApiKeyUpdateParams, options?: RequestOptions): Promise<ApiKey> {
         return new ApiKey(await this.request('PATCH', path('/v1/api-keys/%s', id), params, options));
     }

@@ -15,7 +15,13 @@ export class MemberService extends Service {
         yield* (await this.list(params)).autoPagingIterator();
     }
 
-    /** Give a member another role: admin, finance, support or viewer, as the MemberRole values name them. An owner is never changed this way. */
+    /**
+     * Give a member another role: admin, finance, support or viewer, as the MemberRole values name them. An owner is never changed this way.
+     *
+     * The API keeps no answer to repeat, since who may make the change is decided on every request, so a retry after a lost answer, or a
+     * repeat under the same idempotency key, throws a ConflictError whose wasReplayed() is true. The role was changed then: read the member
+     * again with list() rather than repeating the change.
+     */
     async update(id: string, params: MemberUpdateParams, options?: RequestOptions): Promise<Member> {
         return new Member(await this.request('PATCH', path('/v1/members/%s', id), params, options));
     }

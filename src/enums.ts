@@ -338,6 +338,7 @@ export const ActivityAction = Object.freeze({
     RefundRecorded: 'refund.recorded',
     RefundRequested: 'refund.requested',
     RefundCanceled: 'refund.canceled',
+    RefundHashReleased: 'refund.hash_released',
     InvoiceVoided: 'invoice.voided',
     PlanPaymentStarted: 'plan.payment_started',
     SubscriptionCanceled: 'plan.subscription_canceled',
