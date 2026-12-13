@@ -90,7 +90,7 @@ export class Invoice extends ApiResource {
     /** The charges made to pay the invoice, one per coin the customer tried. */
     readonly charges: InvoiceCharge[];
 
-    /** When the invoice was emailed. */
+    /** When the first invoice email entered the queue. Reminders leave this unchanged. */
     readonly sentAt: Date | null;
 
     /** When the customer first opened it. */

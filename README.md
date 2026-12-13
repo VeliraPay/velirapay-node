@@ -137,14 +137,19 @@ const charge = await velirapay.charges.create({
     success_url: 'https://example.com/orders/1042', // a button back once they have paid
     cancel_url: 'https://example.com/cart',         // a link back from the checkout
     success_message: 'Thank you, your licence is on its way.', // on the page and in the receipt
-    send_email: true,                               // email them the payment page straight away
+    // send_email: true, // In test mode, use an account member's email.
 });
 
 // For one of your payment links: the currency comes from the link, and so does the price when it is fixed.
 const fromLink = await velirapay.charges.create({ payment_link: 'p4n8r2t6y1ua', asset: 'ETH' });
 
 // With one of your coupons: fiatAmount is the lower price, and discountAmount what the coupon took off.
-const discounted = await velirapay.charges.create({ payment_link: 'p4n8r2t6y1ua', asset: 'ETH', coupon: 'SPRING10' });
+const discounted = await velirapay.charges.create({
+    payment_link: 'p4n8r2t6y1ua',
+    asset: 'ETH',
+    coupon: 'SPRING10',
+    customer: { email: 'ada@example.com' }, // required for a once-per-customer coupon
+});
 discounted.coupon;         // "SPRING10"
 discounted.discountAmount; // "15.00"
 
@@ -161,14 +166,16 @@ retrieved.metadata;       // { order_id: "1042" }
 const paid = await velirapay.charges.list({ status: ChargeStatus.Paid });
 const hers = await velirapay.charges.list({ search: 'ada@example.com', created_from: new Date('2026-10-01'), asset: Asset.BTC });
 
-// Email the customer the payment page, if you did not pass send_email.
-await velirapay.charges.send('k3v9x2m7q8wz');
+// Optional actions on a pending charge. Use an account member's email in test mode.
+// await velirapay.charges.send('k3v9x2m7q8wz');
 
 // Only while the charge is pending and no transfer to it has been seen.
-await velirapay.charges.cancel('k3v9x2m7q8wz');
+// await velirapay.charges.cancel('k3v9x2m7q8wz');
 ```
 
 `send()` needs a customer email and only works while the charge is pending, or it throws a `ConflictError`. Creating a charge with `send_email` but no customer email throws a `ValidationError` on `customer_email` and creates nothing. A charge can be emailed once every 10 minutes, and the emails count towards the hourly limit under [Invoices](#invoices). In test mode, charge emails only go to members of your account.
+
+If `paymentRequestQueued` is `false`, the charge was created but the queue rejected the payment email. Share the checkout URL or retry `send()` with the same charge ID. Queue acceptance does not confirm inbox delivery.
 
 `metadata` holds up to 20 keys of at most 40 characters each. Values are strings, numbers, booleans or `null`, and a string is at most 500 characters. Give an ID of more than 15 digits as a string: JavaScript reads a JSON number above `Number.MAX_SAFE_INTEGER` (9007199254740991) rounded, so `9007199254740993` comes back as `9007199254740992` from the API and in a webhook. The signature is checked against the raw body, so it is not affected.
 
@@ -254,6 +261,7 @@ await velirapay.charges.recordRefund('k3v9x2m7q8wz', {
 TRX and USDT on Tron (`Asset.TRX`, `Asset.USDT_TRON`) are paid into the same deposit addresses, and customers mix them up. When a charge closes, expired or canceled, with nothing of its own coin while the other one arrived at its address, VeliraPay quotes it again in the coin that arrived, at the rate of the moment and with that coin's network surcharge. `asset`, `assetAmount`, `exchangeRate` and `networkSurcharge` then describe the new coin, `fiatAmount` stays the same, and `charge.switchedFrom` keeps the first quote:
 
 ```js
+const charge = await velirapay.charges.retrieve('k3v9x2m7q8wz');
 charge.asset;        // "USDT_TRON", the coin that arrived
 charge.switchedFrom; // { asset: "TRX", assetAmount: "36.633334", exchangeRate: "0.3", switchedAt: Date }, or null
 ```
@@ -295,16 +303,17 @@ const invoice = await velirapay.invoices.create({
         { description: 'Consulting', quantity: '10', unit_amount: '100.00' },
         { description: 'Hosting', quantity: '1', unit_amount: '250.00' },
     ],
-    due_at: '2026-12-01', // a day, as YYYY-MM-DD
+    due_at: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10), // YYYY-MM-DD
     success_url: 'https://example.com/orders/1042',
-    send_email: true,
+    // send_email: true, // In test mode, use an account member's email.
 });
 
 invoice.number;    // "INV-0042"
 invoice.hostedUrl; // the page where the customer pays
 
-await velirapay.invoices.send(invoice.id); // email it, or send a reminder
-await velirapay.invoices.void(invoice.id);
+// Optional actions on an open invoice. Choose one.
+// await velirapay.invoices.send(invoice.id);
+// await velirapay.invoices.void(invoice.id);
 
 const overdue = await velirapay.invoices.list({ overdue: true });
 const hers = await velirapay.invoices.list({ search: 'grace@example.com' });
@@ -348,6 +357,8 @@ order.successMessage; // what the customer is told once they have paid, or null 
 Once `expires_at` has passed, the invoice takes no new payments, though one the customer already started can still be finished in its coin. An invoice still unpaid once nothing is under way is voided on its own, with `invoice.voided`. Fulfil the order on `invoice.paid`, or on `charge.paid`, whose `charge.invoice` names the invoice. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 
 An invoice can only be emailed with an address: `create()` with `send_email` but no `customer_email` throws a `ValidationError` on `customer_email` and creates nothing, and so does `send()` for an invoice that has none. `send()` throws a `ConflictError` once the invoice is no longer open or has expired.
+
+VeliraPay can accept an email request while the queue is unavailable and retry it automatically. `invoice.sentAt` stays `null` until the first non-reminder email enters the queue. A reminder also triggers `invoice.sent` but leaves that timestamp unchanged. While a retry is pending, another send returns HTTP 429 with `Retry-After`. Check the invoice's email status in the dashboard before resending.
 
 An invoice can be emailed once every 10 minutes. An account can send 100 emails to its customers an hour, or 10 until one of its owner's accounts has been paid in live mode: invoices, charges emailed to their customers and refund notices together, shared with the other accounts its owner owns. Past either limit, `send()` throws a `RateLimitError` whose `retryAfter()` says how many seconds to wait, and `create()` with `send_email` throws it and creates nothing. In test mode, invoices are only emailed to members of your account: anyone else is refused with a `ValidationError` on `customer_email`, by `send()` as by `create()` with `send_email`.
 
@@ -402,7 +413,7 @@ const coupon = await velirapay.coupons.create({
     max_redemptions: 100,           // an open charge holds a use until it is paid, expires or is canceled
     once_per_customer: true,        // the customer's email is then required to use it
     payment_links: ['p4n8r2t6y1ua'], // empty for every link, and charges made without one
-    expires_at: '2026-12-31',       // a bare date ends at 23:59:59 UTC
+    expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10), // a bare date ends at 23:59:59 UTC
 });
 
 coupon.id;            // "SPRING10": the code is the id, and is matched in any case
@@ -455,6 +466,7 @@ for (const coin of await velirapay.payouts.summary()) {
 On charges quoted under [processing terms](#processing-terms), your share pays the network costs of passing it on. Where the exact cost is not known when the payout is sent, as for ETH and TRX, and BNB, POL and ETH on Base and Arbitrum One when a payment was not received at a forwarder, an estimate is set aside from your share first, and `payout.merchantNetworkReserve` says what became of it, in the payout's coin:
 
 ```js
+const payout = await velirapay.payouts.retrieve('k3v9x2m7q8wz');
 payout.merchantNetworkReserve;
 // {
 //     reserved: "0.0004",        // what was set aside from your share
@@ -577,7 +589,8 @@ Some things to know:
 - **A second signature for a day after a rotation.** For a day after you rotate the signing secret, the `X-VeliraPay-Signature` header carries a `v1` made with the old secret too, so a receiver that still has the old one keeps working. `constructEvent()` accepts a delivery whichever `v1` matches.
 - **Signatures expire.** A signature more than 5 minutes from the current time is rejected, which stops an intercepted delivery from being replayed. Change the limit with the `tolerance` argument, in seconds; `0` turns the age check off. A `tolerance` of `null` keeps the 5 minutes, as leaving it out does.
 - **Answer quickly.** A delivery counts as delivered when your endpoint answers with a 2xx status within 15 seconds, so queue slow work. Redirects are not followed, so a 3xx counts as a failure: give the endpoint's final URL.
-- **Failed deliveries are retried.** A delivery is tried 14 times over about 3 days: after 1 minute, 5 minutes, 30 minutes, 1 hour, 2 hours, 4 hours and 8 hours, then every 10 hours. When one runs out of tries, the account's owners and admins are emailed, at most once a day per endpoint, and an endpoint whose last 15 deliveries all failed is switched off until it is switched back on. While it is off it receives nothing, and switching it back on does not send what it missed; `webhookEndpoints.retryDelivery()` sends one again.
+- **VeliraPay makes up to 14 attempts per delivery.** After the first attempt, retries follow in 1 minute, 5 minutes, 30 minutes, 1 hour, 2 hours, 4 hours and 8 hours, then every 10 hours. A test event gets one attempt, even on a paused endpoint.
+- **VeliraPay pauses an endpoint after 15 failed deliveries since its last success.** Test failures, skipped deliveries while paused and failures on VeliraPay's side don't count. Owners and admins get failure alerts at most once a day per endpoint and an extra alert when the endpoint is paused. Once you resume it, use `webhookEndpoints.retryDelivery()` to retry a delivery from the 30-day log. Each manual retry starts a new round of attempts with the same delivery ID.
 - **Skip duplicates by event.** A retried delivery keeps its id (`event.id`, also the `X-VeliraPay-Delivery` header), but each endpoint gets its own copy of an event under its own id. `event.eventId` is the same on every copy and is the event's id in [`events.retrieve()`](#events), so `event.eventId ?? event.id` is the key to remember.
 - **Fulfil once.** A paid invoice sends both `charge.paid`, for the charge that paid it, and `invoice.paid`. Fulfil on one of them. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 - **Deliveries can arrive out of order.** When the order matters, fetch the current state, such as with `velirapay.charges.retrieve(event.charge.id)` once `event.charge` is not `null`, rather than trusting the payload.
@@ -664,7 +677,7 @@ await velirapay.webhookEndpoints.retryDelivery(endpoint.id, '9d2e0b8a-0000-4000-
 await velirapay.webhookEndpoints.delete(endpoint.id);
 ```
 
-An account can have 10 endpoints in each mode, at most 3 of them on one host; one more throws a `ValidationError` on `url`. Adding an endpoint, giving one a new `url`, `verify()`, `test()` and `retryDelivery()` each send the endpoint a request, so together they are limited to 10 a minute per key. Past that the API answers 429: a short wait is [retried](#retries-and-idempotency) for you, and a longer one throws a `RateLimitError` whose `retryAfter()` says how many seconds to wait.
+An account can have 10 endpoints in each mode, at most 3 of them on one host; one more throws a `ValidationError` on `url`. Adding an endpoint, giving one a new `url`, `verify()`, `test()` and `retryDelivery()` each send the endpoint a request, so they share two limits. Each key gets 10 requests a minute. The account gets 30 a minute across all keys, dashboard users and AI apps in both modes combined. The API returns 429 at either limit. A short wait is [retried](#retries-and-idempotency) for you, and a longer one throws a `RateLimitError` whose `retryAfter()` says how many seconds to wait.
 
 **When the answer that carries a secret is lost.** The API never keeps the answers of `create()` and `rotateSecret()`, since they carry a secret it shows once. If one is lost on the way, a repeat with the same idempotency key, which is what the library's own [retry](#retries-and-idempotency) sends, throws a `ConflictError` whose `wasReplayed()` is `true`: the endpoint was added, or its secret rotated, but the secret cannot be shown again.
 
@@ -917,7 +930,7 @@ try {
 
 Requests that fail with a network error, a rate limit (429) or an outage (502, 503, 504, and Cloudflare's 520 to 524) are tried again up to twice, waiting a little longer each time, or as long as the API's `Retry-After` header asks. A 500 is retried for reads only, since a write may have been carried out. A 409 that carries a `Retry-After` is the API still working on an earlier request with the same idempotency key: it is waited out and tried again, and the retry gets that request's answer once it is done. A `Retry-After` longer than `maxRetryAfter` (10 seconds unless [configured](#configuration) otherwise) is not waited out: the error is thrown straight away, and its `retryAfter()` says how long to wait.
 
-Each key may make 120 requests a minute, and each network, an IPv4 address or an IPv6 /64, 600.
+Each key can make 120 requests a minute. The limit across keys on the same IPv4 address or IPv6 /64 is 600 requests a minute.
 
 While retries are on, each write carries an `Idempotency-Key` header, so the API carries out a retried request once. The library makes up a key per call; pass your own to make a call safe to repeat across processes, such as after a crash:
 

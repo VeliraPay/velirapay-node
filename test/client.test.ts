@@ -80,6 +80,16 @@ test('requests go to a custom base url', async () => {
     assert.equal(http.lastRequest().url, 'http://localhost:8000/v1/charges/k3v9x2m7q8wz');
 });
 
+test('raw GET requests keep the filter already in the path when adding a page', async () => {
+    for (const suffix of ['', '&', '#results']) {
+        const http = new MockFetch().json(listResponse([]));
+
+        await client(http).request('GET', '/v1/charges?status=paid' + suffix, { page: 2 });
+
+        assert.equal(new URL(http.lastRequest().url).search, '?status=paid&page=2');
+    }
+});
+
 test('raw requests send params as the query or the body', async () => {
     const http = new MockFetch().json(listResponse([])).json({ data: fixture('legacy_charge') }, 201);
     const velirapay = client(http);

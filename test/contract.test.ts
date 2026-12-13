@@ -36,6 +36,7 @@ const MODELS: Record<string, (document: Attributes) => object> = {
     api_key: (document) => new ApiKey(document),
     asset: (document) => new SupportedAsset(document),
     charge: (document) => new Charge(document),
+    charge_created: (document) => new Charge(document),
     coupon: (document) => new Coupon(document),
     event: (document) => new Event(document),
     invitation: (document) => new Invitation(document),
@@ -135,6 +136,12 @@ function changed(document: Attributes, path: (string | number)[], other: unknown
 
     return copy;
 }
+
+test('a created charge reports that its payment request was queued', () => {
+    const charge = new Charge(fixture('contract/charge_created'));
+
+    assert.equal(charge.paymentRequestQueued, true);
+});
 
 for (const file of readdirSync(new URL('./fixtures/contract/', import.meta.url)).filter((name) => name.endsWith('.json')).sort()) {
     const name = file.slice(0, -'.json'.length);

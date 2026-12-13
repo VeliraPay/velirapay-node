@@ -31,7 +31,7 @@ export class InvoiceService extends Service {
         yield* (await this.list(params)).autoPagingIterator();
     }
 
-    /** Email an open invoice to its customer, as a reminder when it was sent before. */
+    /** Request an email for an open invoice, or a reminder if sent before. VeliraPay retries if the queue is unavailable. */
     async send(id: string, options?: RequestOptions): Promise<Invoice> {
         return new Invoice(await this.request('POST', path('/v1/invoices/%s/send', id), undefined, options));
     }

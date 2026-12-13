@@ -148,7 +148,15 @@ export class HttpTransport {
 
         const queryString = search.toString();
 
-        return queryString === '' ? url : `${url}?${queryString}`;
+        if (queryString === '') {
+            return url;
+        }
+
+        const address = new URL(url);
+        const existing = address.search;
+        address.search = existing + (existing && !existing.endsWith('&') ? '&' : '') + queryString;
+
+        return address.href;
     }
 
     /** The headers every attempt of a request carries. */

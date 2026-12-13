@@ -1,6 +1,6 @@
 import { ChargeStatus, FeePayer, QuestionType, type Asset, type Currency, type OrString } from '../enums.ts';
 import { Address } from './account.ts';
-import { ApiResource, bool, date, int, isRecord, map, nullableInt, nullableString, object, objects, records, reference, string, type Attributes } from './api-resource.ts';
+import { ApiResource, bool, date, int, isRecord, map, nullableBool, nullableInt, nullableString, object, objects, records, reference, string, type Attributes } from './api-resource.ts';
 
 /** One entry of a charge's history. */
 export interface ChargeTimelineEntry {
@@ -130,6 +130,9 @@ export class Charge extends ApiResource {
     /** The customer's email address. */
     readonly customerEmail: string | null;
 
+    /** Whether the requested payment email was queued, or null when no outcome was returned. */
+    readonly paymentRequestQueued: boolean | null;
+
     /** The customer's name. */
     readonly customerName: string | null;
 
@@ -215,6 +218,7 @@ export class Charge extends ApiResource {
         this.transactions = objects(attributes, 'transactions', (transaction) => new Transaction(transaction));
         this.timeline = records(attributes, 'timeline').map((entry) => ({ event: string(entry, 'event'), time: date(entry, 'time') }));
         this.customerEmail = nullableString(attributes, 'customer_email');
+        this.paymentRequestQueued = nullableBool(attributes, 'payment_request_queued');
         this.customerName = nullableString(attributes, 'customer_name');
         this.customer = new Customer({ email: this.customerEmail, name: this.customerName, ...map(attributes, 'customer') });
         this.customFields = records(attributes, 'custom_fields').map((field) => ({ label: string(field, 'label'), value: string(field, 'value'), type: string(field, 'type', QuestionType.Text) }));

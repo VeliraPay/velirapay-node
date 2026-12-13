@@ -21,10 +21,11 @@ test('a charge is created', async () => {
     assert.deepEqual(await body(request), { asset: 'BTC', amount: '150.00', currency: 'EUR', metadata: { order_id: '1042' } });
     assert.ok(charge instanceof Charge);
     assert.equal(charge.id, 'k3v9x2m7q8wz');
+    assert.equal(charge.paymentRequestQueued, null);
 });
 
 test('a charge is created with everything already known', async () => {
-    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), success_url: 'https://example.com/orders/1042', cancel_url: 'https://example.com/cart', success_message: 'Thank you.' } }, 201);
+    const http = new MockFetch().json({ data: { ...fixture('legacy_charge'), success_url: 'https://example.com/orders/1042', cancel_url: 'https://example.com/cart', success_message: 'Thank you.', payment_request_queued: false } }, 201);
 
     const charge = await client(http).charges.create({
         asset: 'BTC',
@@ -40,6 +41,7 @@ test('a charge is created with everything already known', async () => {
     const sent = await body(http.lastRequest()) as Record<string, unknown>;
     assert.deepEqual(sent['custom_fields'], [{ label: 'Company', value: 'Analytical Engines' }]);
     assert.equal(sent['send_email'], true);
+    assert.equal(charge.paymentRequestQueued, false);
     assert.equal(charge.successUrl, 'https://example.com/orders/1042');
     assert.equal(charge.cancelUrl, 'https://example.com/cart');
     assert.equal(charge.successMessage, 'Thank you.');

@@ -39,6 +39,21 @@ test('a page is walked with for of, and fetches the next one', async () => {
     assert.equal(next.hasMore(), false);
 });
 
+test('each page keeps the original filters when the caller edits them', async () => {
+    const http = new MockFetch()
+        .json(listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }))
+        .json(listResponse([{ ...fixture('legacy_charge'), id: 'charge000002' }], { currentPage: 2, lastPage: 2, perPage: 1, total: 2 }));
+    const params = { status: 'paid', created_from: new Date('2026-10-01T00:00:00Z'), per_page: 1 };
+    const first = await client(http).charges.list(params);
+
+    params.status = 'canceled';
+    params.created_from.setUTCMonth(11);
+    params.per_page = 20;
+    await first.nextPage();
+
+    assert.deepEqual(queryOf(http.requests[1]!), { ...queryOf(http.requests[0]!), page: '2' });
+});
+
 test('each page keeps the meta of its own answer', async () => {
     const http = new MockFetch()
         .json({ ...listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 2, perPage: 1, total: 2 }), meta: { current_page: 1, last_page: 2, per_page: 1, total: 2, mode: 'test' } })

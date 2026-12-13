@@ -41,7 +41,7 @@ export interface OverviewAttention {
     latePayments: OverviewChargeAmount[];
     /** The payouts per coin that wait for a payout address. */
     payoutsWaitingForAddress: OverviewWaitingPayouts[];
-    /** How many active webhook endpoints had a delivery fail in the last 7 days. */
+    /** Number of active endpoints responsible for a failed delivery created in the last 7 days, excluding test events. */
     failingWebhookEndpoints: number;
 }
 

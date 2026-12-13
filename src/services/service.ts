@@ -42,7 +42,8 @@ export abstract class Service {
 
     /** Fetch one page of a list, as a Page unless another kind is given. */
     protected async page<T extends ApiResource, P extends Page<T> = Page<T>>(path: string, params: object, hydrate: (attributes: Attributes) => T, kind: PageKind<T, P> = Page as unknown as PageKind<T, P>): Promise<P> {
-        const response = await this.transport.request('GET', path, params);
+        const query = structuredClone(params);
+        const response = await this.transport.request('GET', path, query);
         const data = list(response).map(hydrate);
         const metadata = meta(response);
         const currentPage = integer(metadata['current_page'], 1);
@@ -52,7 +53,7 @@ export abstract class Service {
             lastPage: integer(metadata['last_page'], currentPage),
             perPage: integer(metadata['per_page'], data.length),
             total: integer(metadata['total'], data.length),
-        }, (page) => this.page(path, { ...params, page }, hydrate, kind), metadata);
+        }, (page) => this.page(path, { ...query, page }, hydrate, kind), metadata);
     }
 }
 
