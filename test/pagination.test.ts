@@ -79,6 +79,16 @@ test('the last page has no next page', async () => {
     assert.equal(http.requests.length, 1);
 });
 
+test('nextPage stops when the API repeats its highest allowed page', async () => {
+    const response = listResponse([fixture('legacy_charge')], { currentPage: 1_000_000, lastPage: 1_000_001, perPage: 1, total: 1_000_001 });
+    const http = new MockFetch().json(response).json(response);
+    const page = await client(http).charges.list({ page: 1_000_000, per_page: 1 });
+
+    assert.equal(page.hasMore(), true);
+    assert.equal(await page.nextPage(), null);
+    assert.equal(queryOf(http.lastRequest()).page, '1000001');
+});
+
 test('the iterator stops on a page that does not move forward', async () => {
     const http = new MockFetch()
         .json(listResponse([fixture('legacy_charge')], { currentPage: 1, lastPage: 3 }))

@@ -46,14 +46,20 @@ export class Page<T extends ApiResource> implements Iterable<T> {
         this.#fetch = fetch;
     }
 
-    /** Whether there are pages after this one. */
+    /** Whether the API reports more pages. */
     hasMore(): boolean {
         return this.currentPage < this.lastPage;
     }
 
-    /** Fetch the next page, or null when this is the last. */
+    /** Fetch the next page. A null result while hasMore() is true means the API did not advance. */
     async nextPage(): Promise<Page<T> | null> {
-        return this.hasMore() ? this.#fetch(this.currentPage + 1) : null;
+        if (!this.hasMore()) {
+            return null;
+        }
+
+        const next = await this.#fetch(this.currentPage + 1);
+
+        return next.currentPage > this.currentPage ? next : null;
     }
 
     /** Iterate over the objects on this page and every page after it, fetching each as it is reached. */
@@ -79,7 +85,7 @@ export class Page<T extends ApiResource> implements Iterable<T> {
 
             const next = await page.nextPage();
 
-            if (next === null || next.currentPage <= page.currentPage) {
+            if (next === null) {
                 return;
             }
 

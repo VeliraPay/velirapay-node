@@ -117,7 +117,13 @@ test('a server error is retried for reads only', async () => {
 
     assert.equal(http.requests.length, 2);
 
-    await assert.rejects(transport(http, []).request('POST', '/v1/charges/k3v9x2m7q8wz/cancel'), ServerError);
+    await assert.rejects(transport(http, []).request('POST', '/v1/charges/k3v9x2m7q8wz/cancel'), (error: unknown) => {
+        assert.ok(error instanceof ServerError);
+        assert.ok(error.idempotencyKey);
+        assert.equal(error.idempotencyKey, http.requests[2]?.headers.get('Idempotency-Key'));
+
+        return true;
+    });
     assert.equal(http.requests.length, 3);
 });
 
@@ -127,6 +133,7 @@ test('a long retry-after is reported rather than waited', async () => {
 
     await assert.rejects(transport(http, sleeps).request('GET', '/v1/charges'), (error: unknown) => {
         assert.ok(error instanceof RateLimitError);
+        assert.equal(error.idempotencyKey, null);
         assert.equal(error.retryAfter(), 60);
 
         return true;
@@ -136,7 +143,22 @@ test('a long retry-after is reported rather than waited', async () => {
     assert.deepEqual(sleeps, []);
 });
 
-for (const [status, errorClass] of [[409, ConflictError], [503, ServerError]] as const) {
+test('a rate limit after a gateway timeout keeps the original write key', async () => {
+    const http = new MockFetch()
+        .json({ message: 'Gateway Timeout' }, 504)
+        .json({ message: 'Too Many Attempts.' }, 429, { 'Retry-After': '60' });
+
+    await assert.rejects(transport(http, []).request('POST', '/v1/charges', {}, { asset: 'BTC' }), (error: unknown) => {
+        assert.ok(error instanceof RateLimitError);
+        assert.ok(error.idempotencyKey);
+        assert.equal(error.idempotencyKey, http.requests[0]?.headers.get('Idempotency-Key'));
+        assert.equal(error.retryAfter(), 60);
+
+        return true;
+    });
+});
+
+for (const [status, errorClass] of [[409, ConflictError], [503, ServerError], [504, ServerError]] as const) {
     test(`a ${status} whose retry-after is longer than the longest is thrown straight away`, async () => {
         const sleeps: number[] = [];
         const http = new MockFetch().json({ message: 'Try again later.' }, status, { 'Retry-After': '11' });
@@ -145,6 +167,7 @@ for (const [status, errorClass] of [[409, ConflictError], [503, ServerError]] as
             assert.ok(error instanceof errorClass);
             assert.ok(error instanceof ApiError);
             assert.equal(error.retryAfter(), 11);
+            assert.equal(error.idempotencyKey, http.requests[0]?.headers.get('Idempotency-Key'));
 
             return true;
         });
@@ -199,6 +222,15 @@ test('a write whose lost answer carried a secret is reported as having succeeded
     const key = http.requests[0]?.headers.get('Idempotency-Key');
     assert.ok(key !== null && key !== undefined);
     assert.equal(http.requests[1]?.headers.get('Idempotency-Key'), key);
+});
+
+test('a conflict with an impossible retry date is not retried', async () => {
+    const sleeps: number[] = [];
+    const http = new MockFetch().json({ message: 'Conflict' }, 409, { 'Retry-After': 'Mon, 31 Feb 2020 00:00:00 GMT' }).json({ data: {} });
+
+    await assert.rejects(transport(http, sleeps).request('POST', '/v1/charges', {}, { asset: 'BTC' }), ConflictError);
+    assert.equal(http.requests.length, 1);
+    assert.deepEqual(sleeps, []);
 });
 
 test('a conflict without a retry-after is not retried', async () => {
@@ -408,4 +440,16 @@ test('a connection error is not retried when retries are off', async () => {
 
     await assert.rejects(transport(http, [], { maxRetries: 0 }).request('GET', '/v1/charges'), ConnectionError);
     assert.equal(http.requests.length, 1);
+});
+
+test('non-finite limits never turn into null or a query string', async () => {
+    const http = new MockFetch();
+    const api = transport(http, []);
+
+    for (const limit of [Number.NaN, Infinity, -Infinity]) {
+        await assert.rejects(api.request('PATCH', '/v1/payment-links/link', {}, { max_payments: limit }), InvalidArgumentError);
+        await assert.rejects(api.request('GET', '/v1/charges', { limit }), InvalidArgumentError);
+    }
+
+    assert.equal(http.requests.length, 0);
 });

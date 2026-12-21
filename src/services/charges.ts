@@ -92,7 +92,7 @@ export class ChargeService extends Service {
         return new RefundRequest(await this.request('POST', path('/v1/charges/%s/refund-requests/%s/cancel', chargeId, refundRequestId), undefined, options));
     }
 
-    /** Email the customer the payment page of a pending charge. */
+    /** Email a pending charge before its rate lock ends. Throws a ConflictError (409) if a payment is detected on this charge or any other quote for the same invoice, including partial payments and late transfers awaiting review. */
     async send(id: string, options?: RequestOptions): Promise<ApiCharge> {
         return apiCharge(await this.request('POST', path('/v1/charges/%s/send', id), undefined, options));
     }

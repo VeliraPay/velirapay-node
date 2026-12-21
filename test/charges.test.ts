@@ -331,6 +331,20 @@ test('attributes the library does not know are kept', async () => {
     assert.equal(JSON.stringify(charge), JSON.stringify(attributes));
 });
 
+test('editing exported fields leaves the original charge intact', async () => {
+    const http = new MockFetch().json({ data: fixture('legacy_charge') });
+    const charge = await client(http).charges.retrieve('k3v9x2m7q8wz');
+
+    const exported = charge.toJSON();
+    delete exported['id'];
+    const metadata = charge.get('metadata') as Record<string, unknown>;
+    metadata['order_id'] = 'updated';
+
+    assert.equal(charge.get('id'), charge.id);
+    assert.deepEqual(charge.metadata, { order_id: '1042' });
+    assert.deepEqual(charge.toJSON(), fixture('legacy_charge'));
+});
+
 test('ids are escaped into paths', async () => {
     const http = new MockFetch().json({ data: fixture('legacy_charge') });
 
@@ -442,6 +456,17 @@ test('amounts given as numbers are rounded to 14 significant digits, as the API 
     await velirapay.charges.create({ asset: 'BTC', amount: 123456789012345, currency: 'EUR' });
 
     assert.deepEqual(await body(http.lastRequest()), { asset: 'BTC', amount: '123456789012345', currency: 'EUR' });
+});
+
+test('large prices keep the cents that rounding to 14 significant digits would lose', async () => {
+    const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201).json({ data: fixture('legacy_charge') }, 201);
+    const velirapay = client(http);
+
+    await velirapay.charges.create({ asset: 'BTC', amount: 1234567890123.45, currency: 'EUR' });
+    assert.deepEqual(await body(http.lastRequest()), { asset: 'BTC', amount: '1234567890123.45', currency: 'EUR' });
+
+    await velirapay.charges.create({ asset: 'BTC', amount: 99999999999999.9, currency: 'EUR' });
+    assert.deepEqual(await body(http.lastRequest()), { asset: 'BTC', amount: '99999999999999.9', currency: 'EUR' });
 });
 
 test('an amount with a fraction and too many digits to round is refused before anything is sent', async () => {

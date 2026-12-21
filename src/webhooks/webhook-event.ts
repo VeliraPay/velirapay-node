@@ -79,9 +79,9 @@ export class WebhookEvent extends ApiResource {
         return types.includes(this.type);
     }
 
-    /** Whether the event concerns real funds. */
+    /** Whether this delivery is in live mode and is not a sample. */
     isLiveMode(): boolean {
-        return this.mode === Mode.Live;
+        return this.mode === Mode.Live && !this.test;
     }
 
     /** Whether this is the challenge VeliraPay sends when an endpoint is added or moved, to be answered with challengeResponse(). */

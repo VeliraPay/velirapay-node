@@ -2,7 +2,7 @@ import { InvoiceStatus, type Asset, type ChargeStatus, type Currency, type FeePa
 import { Address } from './account.ts';
 import { ApiResource, bool, date, nullableBool, nullableString, object, objects, records, string, type Attributes } from './api-resource.ts';
 
-/** A charge made to pay an invoice, one per coin the customer tried. */
+/** A charge made to pay an invoice. */
 export interface InvoiceCharge {
     id: string;
     status: OrString<ChargeStatus>;
@@ -87,7 +87,7 @@ export class Invoice extends ApiResource {
     /** The printable invoice; null in a payload that leaves it out. */
     readonly documentUrl: string | null;
 
-    /** The charges made to pay the invoice, one per coin the customer tried. */
+    /** All charges made to pay the invoice. The same coin can appear more than once. */
     readonly charges: InvoiceCharge[];
 
     /** When the first invoice email entered the queue. Reminders leave this unchanged. */
@@ -157,7 +157,7 @@ export class Invoice extends ApiResource {
         this.successMessage = nullableString(attributes, 'success_message');
     }
 
-    /** Whether the invoice can still be paid. */
+    /** Whether the invoice status is open. An expired invoice cannot start a new payment. */
     isOpen(): boolean {
         return this.status === InvoiceStatus.Open;
     }

@@ -31,7 +31,7 @@ export class InvoiceService extends Service {
         yield* (await this.list(params)).autoPagingIterator();
     }
 
-    /** Request an email for an open invoice, or a reminder if sent before. VeliraPay retries if the queue is unavailable. */
+    /** Email an open invoice, as a reminder if sent before. VeliraPay retries if the queue is unavailable. Throws a ConflictError (409) for payments on any quote, including partial payments, transfers awaiting confirmation and late transfers awaiting review. */
     async send(id: string, options?: RequestOptions): Promise<Invoice> {
         return new Invoice(await this.request('POST', path('/v1/invoices/%s/send', id), undefined, options));
     }

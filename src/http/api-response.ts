@@ -11,10 +11,18 @@ export class ApiResponse {
     /** The raw body. */
     readonly body: string;
 
-    constructor(status: number, headers: Headers, body: string) {
+    readonly #idempotencyKey: string | null;
+
+    constructor(status: number, headers: Headers, body: string, idempotencyKey: string | null = null) {
         this.status = status;
         this.headers = headers;
         this.body = body;
+        this.#idempotencyKey = idempotencyKey;
+    }
+
+    /** The request key to reuse if the response cannot be read. */
+    get idempotencyKey(): string | null {
+        return this.#idempotencyKey;
     }
 
     /** Whether the request succeeded. */
@@ -48,9 +56,10 @@ export class ApiResponse {
             return null;
         }
 
-        const date = Date.parse(value);
+        const date = new Date(value);
 
-        return Number.isNaN(date) ? null : Math.max(0, Math.ceil((date - Date.now()) / 1000));
+        // Date can silently roll an impossible day into the next month.
+        return date.toUTCString() === value ? Math.max(0, Math.ceil((date.getTime() - Date.now()) / 1000)) : null;
     }
 
     /** The body as a JSON object, throwing when it is not one. */

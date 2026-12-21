@@ -70,6 +70,22 @@ test('typed questions are sent with their settings', async () => {
     assert.deepEqual(await body(http.lastRequest()), { custom_fields: [{ label: 'Seats', type: 'number', min: '1', max: '20' }] });
 });
 
+test('reusing a payment link question preserves its pattern hint unless explicitly cleared', async () => {
+    const question = { label: 'Order', type: 'text', required: true, placeholder: null, help: null, options: null, min: null, max: null, pattern: 'ORD-[0-9]{6}', pattern_hint: 'Write it as ORD-123456.' };
+    const data = { ...fixture('payment_link'), custom_fields: [question] };
+    const http = new MockFetch().json({ data }).json({ data }).json({ data }, 201);
+    const links = client(http).paymentLinks;
+    const link = await links.retrieve('p4n8r2t6y1ua');
+
+    await links.update(link.id, { custom_fields: link.customFields });
+    assert.deepEqual(await body(http.lastRequest()), { custom_fields: [question] });
+
+    const copy = { title: 'Copy', pricing_type: link.pricingType, currency: link.currency };
+    await links.create({ ...copy, custom_fields: link.customFields.map((field) => ({ ...field, pattern_hint: null })) });
+    assert.deepEqual(await body(http.lastRequest()), { ...copy, custom_fields: [{ ...question, pattern_hint: null }] });
+    assert.equal(link.customFields[0]?.patternHint, question.pattern_hint);
+});
+
 test('a question saved before types reads as short text', async () => {
     const http = new MockFetch().json({ data: { ...fixture('payment_link'), custom_fields: [{ label: 'Message', required: false }] } });
 

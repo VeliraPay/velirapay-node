@@ -61,7 +61,7 @@ export abstract class Service {
 export function data(response: ApiResponse): Attributes {
     const value = response.json()['data'];
 
-    if (!isRecord(value)) {
+    if (!isRecord(value) || Object.keys(value).length === 0) {
         throw new UnexpectedResponseError('The VeliraPay API answered without the object it was asked for.', response);
     }
 
@@ -83,7 +83,11 @@ export function list(response: ApiResponse): Attributes[] {
         throw new UnexpectedResponseError('The VeliraPay API answered without the list it was asked for.', response);
     }
 
-    return value.filter(isRecord);
+    if (!value.every((item) => isRecord(item) && Object.keys(item).length > 0)) {
+        throw new UnexpectedResponseError('The VeliraPay API must return a non-empty object for each list item.', response);
+    }
+
+    return value;
 }
 
 /** A copy of the params with the amounts under the given keys, alone or in a list, written as the API reads them. */
@@ -101,7 +105,7 @@ export function withDecimalAmounts<T extends object>(params: T, ...keys: string[
     return copy as T;
 }
 
-/** An amount as the API reads it: a string as it is, and a number rounded to 14 significant digits, as the API read JSON numbers, and written without an exponent, which the API refuses. */
+/** Keep strings intact and write numeric amounts without an exponent. */
 function decimalAmount(value: unknown, key: string): unknown {
     if (typeof value !== 'number') {
         return value;
@@ -115,8 +119,8 @@ function decimalAmount(value: unknown, key: string): unknown {
         throw new InvalidArgumentError(`The ${key} ${value} has too many digits to be sent as a number: pass it as a string.`);
     }
 
-    // Rounding drops the binary noise of a float, so 0.1 + 0.2 goes out as 0.3.
-    const rounded = Number.isInteger(value) ? value : Number(value.toPrecision(14));
+    // Rounding drops binary noise from 0.1 + 0.2, but from 1e12 it would also drop cents.
+    const rounded = Number.isInteger(value) || Math.abs(value) >= 1e12 ? value : Number(value.toPrecision(14));
     const [, sign = '', whole = '', fraction = '', exponent] = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(String(rounded)) ?? [];
 
     if (exponent === undefined) {

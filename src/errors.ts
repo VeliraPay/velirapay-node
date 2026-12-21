@@ -29,7 +29,7 @@ export class ApiError extends VeliraPayError {
     /**
      * Create the error that matches the response's status.
      *
-     * @param idempotencyKey The Idempotency-Key the request was sent with, which a ConflictError carries.
+     * @param idempotencyKey The key sent with the request, kept on conflicts, rate limits and server errors.
      */
     static fromResponse(response: ApiResponse, idempotencyKey: string | null = null): ApiError {
         const message = response.decode()?.['message'];
@@ -47,9 +47,9 @@ export class ApiError extends VeliraPayError {
             case 422:
                 return new ValidationError(text, response);
             case 429:
-                return new RateLimitError(text, response);
+                return new RateLimitError(text, response, idempotencyKey);
             default:
-                return response.status >= 500 ? new ServerError(text, response) : new InvalidRequestError(text, response);
+                return response.status >= 500 ? new ServerError(text, response, idempotencyKey) : new InvalidRequestError(text, response);
         }
     }
 
@@ -73,11 +73,8 @@ export class PermissionError extends ApiError {}
 /** The object does not exist for this account and mode (404). */
 export class NotFoundError extends ApiError {}
 
-/**
- * The object's state does not allow the action, or an idempotency key was reused for a different request, is held by one
- * still being processed, or belongs to a request that succeeded but whose answer is never kept, which wasReplayed() tells (409).
- */
-export class ConflictError extends ApiError {
+/** An API error that keeps the key of a write whose outcome may be unknown. */
+class ApiErrorWithKey extends ApiError {
     /** The Idempotency-Key the request was sent with, the one the library made up included; null for a read, or with retries off and no key given. */
     readonly idempotencyKey: string | null;
 
@@ -85,7 +82,13 @@ export class ConflictError extends ApiError {
         super(message, response);
         this.idempotencyKey = idempotencyKey;
     }
+}
 
+/**
+ * The object's state does not allow the action, or an idempotency key was reused for a different request, is held by one
+ * still being processed, or belongs to a request that succeeded but whose answer is never kept, which wasReplayed() tells (409).
+ */
+export class ConflictError extends ApiErrorWithKey {
     /**
      * Whether the API answered from an earlier request with the same idempotency key that succeeded: one that made an API key or
      * a webhook endpoint, or rotated an endpoint's signing secret, whose answer is never kept because it carried the key or
@@ -124,16 +127,20 @@ export class ValidationError extends ApiError {
 }
 
 /** Too many requests were made, or a limit such as emailing an invoice again was reached (429). */
-export class RateLimitError extends ApiError {}
+export class RateLimitError extends ApiErrorWithKey {}
 
 /** The API failed to handle the request (5xx). */
-export class ServerError extends ApiError {}
+export class ServerError extends ApiErrorWithKey {}
 
 /** The request was malformed (400 and other client errors). */
 export class InvalidRequestError extends ApiError {}
 
 /** The API answered with something this library cannot read. */
-export class UnexpectedResponseError extends ApiError {}
+export class UnexpectedResponseError extends ApiErrorWithKey {
+    constructor(message: string, response: ApiResponse) {
+        super(message, response, response.idempotencyKey);
+    }
+}
 
 /** The API could not be reached, after any retries. */
 export class ConnectionError extends VeliraPayError {

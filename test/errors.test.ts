@@ -112,16 +112,55 @@ test('a retry-after given as a date is read in seconds', async () => {
     });
 });
 
+test('a truncated 201 keeps the generated write key', async () => {
+    const http = new MockFetch().queue(new Response('{"data":', { status: 201 }));
+    const api = client(http, 'vp_test_secret', { maxRetries: 2 });
+
+    await assert.rejects(api.charges.create({ amount: '25.00', currency: 'USD', asset: 'BTC' }), (error: unknown) => {
+        assert.ok(error instanceof UnexpectedResponseError);
+        assert.equal(http.requests.length, 1);
+        assert.ok(error.idempotencyKey);
+        assert.equal(error.idempotencyKey, http.lastRequest().headers.get('Idempotency-Key'));
+
+        return true;
+    });
+});
+
+test('a 200 without the charge keeps the given write key', async () => {
+    const http = new MockFetch().json({ data: null });
+
+    await assert.rejects(client(http).charges.cancel('k3v9x2m7q8wz', { idempotencyKey: 'cancel-1' }), { name: 'UnexpectedResponseError', idempotencyKey: 'cancel-1' });
+});
+
 test('a successful response that is not JSON is reported', async () => {
     const http = new MockFetch().queue(new Response('<html>Maintenance</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
 
-    await assert.rejects(client(http).charges.retrieve('k3v9x2m7q8wz'), UnexpectedResponseError);
+    await assert.rejects(client(http).charges.retrieve('k3v9x2m7q8wz'), { name: 'UnexpectedResponseError', idempotencyKey: null });
 });
 
 test('a successful response without the object asked for is reported', async () => {
     const http = new MockFetch().json({ data: [] });
 
     await assert.rejects(client(http).charges.retrieve('k3v9x2m7q8wz'), { name: 'UnexpectedResponseError', message: /without the object/ });
+});
+
+test('an empty object cannot stand in for a charge', async () => {
+    const http = new MockFetch().json({ data: {} });
+
+    await assert.rejects(client(http).charges.retrieve('k3v9x2m7q8wz'), UnexpectedResponseError);
+});
+
+test('an empty refund request on a later page is reported', async () => {
+    const http = new MockFetch().json({ data: [{ id: 'first' }], meta: { last_page: 2 } }).json({ data: [{}] });
+    const page = await client(http).charges.refundRequests('k3v9x2m7q8wz');
+
+    await assert.rejects(page.nextPage(), UnexpectedResponseError);
+});
+
+test('a malformed list item is reported instead of returning a partial page', async () => {
+    const http = new MockFetch().json({ data: [{ id: 'k3v9x2m7q8wz' }, null] });
+
+    await assert.rejects(client(http).charges.list(), { name: 'UnexpectedResponseError', status: 200 });
 });
 
 test('an unreachable API is reported', async () => {

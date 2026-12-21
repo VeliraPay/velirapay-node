@@ -3,6 +3,43 @@ import { test } from 'node:test';
 import { FeePayer, Invoice, InvoiceStatus } from '../src/index.ts';
 import { body, client, fixture, listResponse, MockFetch, pathOf, queryOf } from './support.ts';
 
+test('invoice dates do not roll forward or guess the month', () => {
+    const invoice = new Invoice({
+        due_at: '2026-02-29',
+        expires_at: '2026-04-31T12:30:45Z',
+        paid_at: '05/12/2027',
+        voided_at: '2026-11-20T24:00:00Z',
+    });
+
+    assert.equal(invoice.dueAt, null);
+    assert.equal(invoice.expiresAt, null);
+    assert.equal(invoice.paidAt, null);
+    assert.equal(invoice.voidedAt, null);
+});
+
+test('invoice times assume UTC only when no offset is given', () => {
+    const timezone = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+
+    try {
+        const invoice = new Invoice({
+            due_at: '2028-02-29',
+            created_at: '2028-02-28 09:00:00',
+            sent_at: '2028-02-28T15:15:00.123456+05:30',
+        });
+
+        assert.deepEqual(invoice.dueAt, new Date('2028-02-29T00:00:00Z'));
+        assert.deepEqual(invoice.createdAt, new Date('2028-02-28T09:00:00Z'));
+        assert.deepEqual(invoice.sentAt, new Date('2028-02-28T09:45:00.123Z'));
+    } finally {
+        if (timezone === undefined) {
+            delete process.env.TZ;
+        } else {
+            process.env.TZ = timezone;
+        }
+    }
+});
+
 test('an invoice is created', async () => {
     const http = new MockFetch().json({ data: fixture('legacy_invoice') }, 201);
 

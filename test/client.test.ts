@@ -107,6 +107,21 @@ test('raw requests send params as the query or the body', async () => {
     assert.equal(velirapay.lastResponse(), response);
 });
 
+test('raw GET requests keep the fields of each query list item together', async () => {
+    const http = new MockFetch().json(listResponse([]));
+
+    await client(http).request('GET', '/v1/charges', {
+        filters: [{ asset: 'BTC', status: 'paid' }, { asset: 'LTC', status: 'pending' }],
+    });
+
+    assert.deepEqual(Object.fromEntries(new URL(http.lastRequest().url).searchParams), {
+        'filters[0][asset]': 'BTC',
+        'filters[0][status]': 'paid',
+        'filters[1][asset]': 'LTC',
+        'filters[1][status]': 'pending',
+    });
+});
+
 test('replayed responses are recognised', async () => {
     const http = new MockFetch().json({ data: fixture('legacy_charge') }, 201, { 'Idempotent-Replayed': 'true' });
     const velirapay = client(http);

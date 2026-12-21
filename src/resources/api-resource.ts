@@ -6,17 +6,19 @@ export abstract class ApiResource {
     readonly #attributes: Attributes;
 
     constructor(attributes: Attributes) {
-        this.#attributes = attributes;
+        this.#attributes = structuredClone(attributes);
     }
 
     /** One attribute as the API sent it, including any this library does not know yet. */
     get(key: string): unknown {
-        return Object.hasOwn(this.#attributes, key) ? this.#attributes[key] : undefined;
+        const value = Object.hasOwn(this.#attributes, key) ? this.#attributes[key] : undefined;
+
+        return typeof value === 'object' && value !== null ? structuredClone(value) : value;
     }
 
     /** The attributes as the API sent them, which JSON.stringify() also gives. */
     toJSON(): Attributes {
-        return this.#attributes;
+        return structuredClone(this.#attributes);
     }
 }
 
@@ -81,7 +83,7 @@ export function nullableNumber(data: Attributes, key: string): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** Read a timestamp or a date, which is taken as midnight UTC. */
+/** Read an ISO date or timestamp, assuming UTC when the offset is missing. */
 export function date(data: Attributes, key: string): Date | null {
     const value = data[key];
 
@@ -89,9 +91,21 @@ export function date(data: Attributes, key: string): Date | null {
         return null;
     }
 
-    const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
+    const match = /^((?!0000)\d{4}-\d{2}-\d{2})(?:[T ]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,9})?)?)(?:Z|([+-](?:[01]\d|2[0-3])(?::?[0-5]\d)?))?)?$/i.exec(value);
 
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
+    if (!match) {
+        return null;
+    }
+
+    const [, day, time = '00:00', offset] = match;
+    const utc = new Date(`${day}T${time}Z`);
+
+    // Date silently rolls an impossible day into the next month. Check it before applying the offset.
+    if (Number.isNaN(utc.getTime()) || utc.toISOString().slice(0, 10) !== day) {
+        return null;
+    }
+
+    return offset ? new Date(`${day}T${time}${offset.length === 3 ? offset + ':00' : offset}`) : utc;
 }
 
 /** Read a list of strings. */

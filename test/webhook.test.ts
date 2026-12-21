@@ -409,12 +409,23 @@ test('test deliveries from the dashboard are flagged', () => {
     assert.equal(event.charge?.processingSurcharge, null);
 });
 
+test('a sample on a live endpoint keeps its mode without counting as live', () => {
+    const raw = '{"event":"charge.paid","test":true,"mode":"live","data":{"charge":{"code":"testab12cd34","status":"paid"}}}';
+
+    const event = Webhook.constructEvent(raw, Webhook.signatureHeader(raw, SECRET), SECRET);
+
+    assert.equal(event.mode, 'live');
+    assert.equal(event.test, true);
+    assert.equal(event.isLiveMode(), false);
+});
+
 test('the verification challenge is recognised and answered', () => {
     const raw = '{"id":"0199f0c2-2b7a-7c0e-9d3a-5e8f1a2b3c4d","event":"webhook.verification","mode":"live","created_at":"2026-10-19T22:00:00.000000Z","data":{"challenge":"c4Lr9xT2mQ7vZ1"}}';
 
     const event = Webhook.constructEvent(raw, Webhook.signatureHeader(raw, SECRET), SECRET);
 
     assert.equal(event.isVerification(), true);
+    assert.equal(event.isLiveMode(), true);
     assert.equal(event.is(Webhook.VERIFICATION_EVENT), true);
     assert.equal(event.challenge(), 'c4Lr9xT2mQ7vZ1');
     assert.equal(event.challengeResponse(), '{"challenge":"c4Lr9xT2mQ7vZ1"}');
@@ -439,4 +450,14 @@ test('an event keeps what it was sent with', () => {
 
     assert.deepEqual(JSON.parse(JSON.stringify(event)), JSON.parse(raw));
     assert.equal(event.get('mode'), 'live');
+});
+
+test('editing charge metadata leaves the original webhook payload intact', () => {
+    const event = signed('legacy_webhook_charge');
+    assert.ok(event.charge);
+
+    event.charge.metadata['order_id'] = 'updated';
+
+    assert.deepEqual(event.charge.get('metadata'), { order_id: '1042' });
+    assert.deepEqual(JSON.parse(JSON.stringify(event)), JSON.parse(payload('legacy_webhook_charge')));
 });

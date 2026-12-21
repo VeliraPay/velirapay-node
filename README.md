@@ -70,7 +70,9 @@ res.redirect(303, charge.checkoutUrl);
 
 They pay there, and VeliraPay tells your server about it with a [webhook](#webhooks). The exchange rate is locked when the charge is created, and the customer has 30 minutes to pay. The idempotency key makes the call safe to retry: use a new one for a new attempt, such as a charge replacing one that expired ([Retries and idempotency](#retries-and-idempotency)).
 
-Parameters are sent as the API names them, in snake_case, and objects come back with camelCase properties: `charge.checkoutUrl`, `charge.assetAmount`, `charge.customer.ipAddress`. Amounts are always strings, such as `'49.90'`, never floating-point numbers, so no precision is lost. A number you pass is rounded to 14 significant digits, as the API reads a JSON number, and sent as a decimal string, since the API refuses an exponent such as `5e-7`: `0.1 + 0.2` goes out as `'0.3'` and `0.00005` as `'0.00005'`. Pass a string to send every digit as it is. A charge the API answers with is an `ApiCharge`, whose `checkoutUrl` is always a string. Charges in webhooks leave it out, so theirs is `string | null`.
+Request parameters use the API's snake_case names. Returned objects use camelCase properties such as `charge.checkoutUrl`, `charge.assetAmount` and `charge.customer.ipAddress`. A charge the API answers with is an `ApiCharge`, whose `checkoutUrl` is always a string. Charges in webhooks leave it out, so theirs is `string | null`.
+
+Amounts come back as decimal strings. Pass a string such as `'49.90'` to send every digit exactly. The client rounds numbers below `1e12` to 14 significant digits and writes them without exponents, so `0.1 + 0.2` goes out as `'0.3'` and `0.00005` as `'0.00005'`. From `1e12` it keeps the digits needed to represent the number. Use a string for fractional amounts of `1e14` or more and for integers outside JavaScript's safe range.
 
 With CommonJS:
 
@@ -402,6 +404,8 @@ const existing = await velirapay.paymentLinks.list({ status: PaymentLinkStatus.A
 
 A link asks up to ten questions. Each needs only its `label`; `type` is one of the `QuestionType` values (short or long text, number, email, phone, link, date, dropdown, checkbox or country) and is short text when left out. A question can also have a `placeholder`, a `help` line, a dropdown's `options`, bounds as strings in `min` and `max` (lengths for text, values for a number, `YYYY-MM-DD` for a date) and, for short text, a regular expression in `pattern` that the whole answer has to match, with `pattern_hint` shown when it does not. `link.customFields` reads every setting back (`patternHint` for `pattern_hint`), `null` where a question does not use it. The answers land on the charge as `charge.customFields`, each with its `label`, its `value`, always a string (a ticked checkbox is `'yes'`, a phone number E.164, a country its two-letter code), and the question's `type`.
 
+Updating `custom_fields` replaces the whole list. Omit it to keep the current questions or send `[]` to remove them. You can reuse `link.customFields` directly. The client sends each `patternHint` as `pattern_hint`, and an explicit `pattern_hint: null` clears the hint.
+
 ## Coupons
 
 A coupon takes a percentage or a fixed amount off a payment. Customers type its code on the hosted checkout of a payment link, you add it to the link's URL so it is already applied (`https://velirapay.com/pay/p4n8r2t6y1ua?coupon=SPRING10`), or you pass it as `coupon` when you [create a charge](#charges). Invoices do not take coupons.
@@ -594,7 +598,7 @@ Some things to know:
 - **Skip duplicates by event.** A retried delivery keeps its id (`event.id`, also the `X-VeliraPay-Delivery` header), but each endpoint gets its own copy of an event under its own id. `event.eventId` is the same on every copy and is the event's id in [`events.retrieve()`](#events), so `event.eventId ?? event.id` is the key to remember.
 - **Fulfil once.** A paid invoice sends both `charge.paid`, for the charge that paid it, and `invoice.paid`. Fulfil on one of them. Before fulfilling on either, check `acceptedAt` on the charge that paid, `event.charge` or the paid entry of `event.invoice.charges`. When it is set, you accepted a short or late payment as paid, perhaps only to refund it, so hold the order for a person to decide.
 - **Deliveries can arrive out of order.** When the order matters, fetch the current state, such as with `velirapay.charges.retrieve(event.charge.id)` once `event.charge` is not `null`, rather than trusting the payload.
-- **Test deliveries.** The dashboard's "Send test event" button and `webhookEndpoints.test()` send a sample `charge.paid` with `event.test` set to `true` and no `eventId`. Its charge is a made-up sample without many of a real one's fields, such as `transactions` and `customer`, so its `processingFeePaidBy` reads `"merchant"` and its `processingSurcharge` `null`. An endpoint added in test mode receives the test-mode events, whose `event.mode` is `"test"`.
+- **Test deliveries.** The dashboard's "Send test event" button and `webhookEndpoints.test()` send a sample `charge.paid` with `event.test` set to `true` and no `eventId`. On a live endpoint, `event.mode` stays `"live"` but `event.isLiveMode()` returns `false` for the sample. Its charge omits fields such as `transactions` and `customer`. The library defaults `processingFeePaidBy` to `"merchant"` and `processingSurcharge` to `null`. Test-mode events go to test-mode endpoints with `event.mode` set to `"test"`.
 
 `charge.payment_detected` arrives as soon as a transfer to a charge is seen, before it is confirmed: tell the customer, but do not fulfil. `charge.late_payment` arrives when a transfer reaches a charge that already expired, was canceled or was paid, or, once it has confirmed, when one tops up an underpaid charge after its rate lock ended. A late payment to an expired, canceled or underpaid charge waits for you to [accept it](#short-and-late-payments). Both events carry that transfer as `event.transaction`; for every other event it is `null`. A charge on Tron can also change coin once, from TRX to USDT or the other way round, when the customer [paid in the other coin](#paid-in-the-other-coin), so read `charge.asset` from each delivery rather than remembering the one the charge was created with.
 
@@ -902,7 +906,7 @@ A failed request throws an error carrying the API's message. They are exported, 
 | `RateLimitError` | Too many requests (429), including a charge or invoice emailed again within 10 minutes, the hourly limit on emails to customers and the limit on new charges. `retryAfter()` says how many seconds to wait. |
 | `ServerError` | VeliraPay had a problem (5xx), such as no exchange rate being available to create a charge with (503). |
 | `InvalidRequestError` | Any other 4xx, such as an `Idempotency-Key` longer than 255 bytes (400). |
-| `UnexpectedResponseError` | The API answered with something the library cannot read, such as a body that is not JSON. |
+| `UnexpectedResponseError` | A 2xx response the library cannot read. The write may have succeeded. If you retry it, reuse the error’s `idempotencyKey` when present. |
 | `ConnectionError` | The API could not be reached, after any retries. Its `cause` is the error the `fetch` threw, and its `idempotencyKey` the key a write was sent with, the one the library made up included, or `null` for a read. |
 | `SignatureVerificationError` | A webhook's signature is missing, does not match, or is too old. |
 | `InvalidArgumentError` | The library was given something it cannot use, such as an API key that does not start with `vp_live_` or `vp_test_`, or an amount that is not a finite number. |
@@ -939,6 +943,8 @@ const charge = await velirapay.charges.create({ amount: '49.90', currency: 'EUR'
 
 velirapay.lastResponse()?.wasReplayed(); // true when the API answered from an earlier request
 ```
+
+`ServerError` and `RateLimitError` both carry the request’s `idempotencyKey`. If a write times out and its retry hits a rate limit, the original write may have succeeded. Wait for `retryAfter()` seconds when given, then retry the same request with that key.
 
 When a write still gets no answer after the retries, it may have been carried out all the same, so the `ConnectionError`'s `idempotencyKey` holds the key it was sent with, the one the library made up included: repeating the call with `{ idempotencyKey: error.idempotencyKey }` is safe, and gets the first request's answer if it succeeded.
 

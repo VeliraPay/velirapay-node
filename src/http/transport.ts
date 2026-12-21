@@ -102,6 +102,7 @@ export class HttpTransport {
 
     /** Send one attempt of a request. */
     async #send(method: string, url: string, headers: Headers, body: string | undefined): Promise<ApiResponse> {
+        const idempotencyKey = headers.get('Idempotency-Key');
         const response = await this.#options.fetch(url, {
             method,
             headers,
@@ -110,7 +111,7 @@ export class HttpTransport {
             signal: AbortSignal.timeout(Math.min(Math.ceil(this.#options.timeout * 1000), LONGEST_TIMER)),
         });
 
-        return new ApiResponse(response.status, response.headers, await response.text());
+        return new ApiResponse(response.status, response.headers, await response.text(), idempotencyKey);
     }
 
     /** How long to wait before trying a failed request again, or null when it should not be retried. */
@@ -226,6 +227,10 @@ function backoff(attempt: number): number {
 function encode(body: object): string {
     try {
         return JSON.stringify(body, function (this: Record<string, unknown>, key: string, value: unknown): unknown {
+            if (typeof value === 'number' && !Number.isFinite(value)) {
+                throw new InvalidArgumentError(`The ${key} must be a finite number.`);
+            }
+
             const original = this[key];
 
             if (original instanceof Date) {
@@ -257,8 +262,8 @@ function appendQuery(search: URLSearchParams, key: string, value: unknown): void
     }
 
     if (Array.isArray(value)) {
-        for (const item of value) {
-            appendQuery(search, `${key}[]`, item);
+        for (const [index, item] of value.entries()) {
+            appendQuery(search, `${key}[${index}]`, item);
         }
     } else if (value instanceof Date) {
         ensureValidDate(value, key);
@@ -270,6 +275,10 @@ function appendQuery(search: URLSearchParams, key: string, value: unknown): void
             appendQuery(search, `${key}[${name}]`, item);
         }
     } else {
+        if (typeof value === 'number' && !Number.isFinite(value)) {
+            throw new InvalidArgumentError(`The ${key} must be a finite number.`);
+        }
+
         search.append(key, String(value));
     }
 }
