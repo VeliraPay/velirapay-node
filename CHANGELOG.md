@@ -2,6 +2,18 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## 0.2.17 - 2026-12-21
+
+- Added: `RateLimitError` and `ServerError` carry the request's `idempotencyKey`, as `ConflictError` and `ConnectionError` already did, and so does `UnexpectedResponseError`, since a 2xx answer the library could not read may stand for a write that was carried out. A write that timed out and whose retry was refused for its rate, failed on VeliraPay's side or could not be read can be repeated safely with that key, after `retryAfter()` seconds when given.
+- Added: `paymentLinks.create()` and `update()` take the questions of a link read back from the API (`link.customFields`) as they are, sending each `patternHint` as `pattern_hint`.
+- Fixed: every attempt of a request sends the same bytes, its body and query written once before the first attempt. A list in a query is written with its indexes (`assets[0]=BTC`), as the PHP library writes it, and a number that is not finite is refused with an `InvalidArgumentError` before anything is sent.
+- Fixed: `Retry-After` is read only as a number of seconds or an HTTP date in GMT, and a date that does not exist is ignored. Dates the API sends are read only when they are ISO 8601 and the day exists, and as null otherwise; a date and time without an offset is read in UTC.
+- Fixed: a list item that is not an object, or an answer whose object is empty, throws an `UnexpectedResponseError` rather than being left out. `page.nextPage()` returns null when the API answers with a page that does not move past the current one.
+- Fixed: a resource keeps its own copy of what the API sent, so changing what `get()` or `toJSON()` returns, or the object it was built from, no longer changes the resource.
+- Fixed: a number of `1e12` or more is sent with every digit it takes to read back as the same number, so its cents are kept.
+- Changed: `event.isLiveMode()` is false for the sample the dashboard's "Send test event" button and `webhookEndpoints.test()` send, even to a live endpoint, whose `mode` stays `live`.
+- Doc comments and the README follow the API: `charges.send()` and `invoices.send()` answer 409 once a payment is detected on any quote of the invoice, partial and late transfers included, and an invoice's `charges` lists every quote, the same coin possibly more than once.
+
 ## 0.2.16 - 2026-12-13
 
 - Added: `charge.paymentRequestQueued` says how the payment email of a charge created with `send_email` went: `true` once the queue has it, `false` when the charge was created but the queue would not take the email, so share the checkout URL or call `charges.send()` with the same id, and `null` when the API gives no outcome, as for a charge created without `send_email`. Queue acceptance does not confirm delivery to the inbox.
