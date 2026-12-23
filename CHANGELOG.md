@@ -2,7 +2,7 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.18 - 2026-12-23
 
 - Fixed: a webhook signing secret with spaces or a line break around it, as one read from a file or a mounted secret has, is used without them. Every genuine delivery was refused before, which after a rotation went unnoticed until the endpoint was switched off.
 - Fixed: `activity.list()` and `iterator()` throw an `InvalidArgumentError` for a `from` or `to` that is not a real day written as `YYYY-MM-DD`, such as `new Date().toISOString()`. The API ignores such a value, so the whole log was listed as if it had been filtered.
