@@ -38,7 +38,7 @@ export class HttpTransport {
     }
 
     /** Send a request and return the successful response. */
-    async request(method: string, path: string, query: object = {}, body?: object, idempotencyKey?: string): Promise<ApiResponse> {
+    async request(method: string, path: string, query: object = {}, body?: object, idempotencyKey?: string | null): Promise<ApiResponse> {
         method = method.toUpperCase();
 
         // Plain JavaScript may pass null for a key it has not got, which the header would otherwise carry as the text "null".

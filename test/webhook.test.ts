@@ -431,6 +431,15 @@ test('the verification challenge is recognised and answered', () => {
     assert.equal(event.challengeResponse(), '{"challenge":"c4Lr9xT2mQ7vZ1"}');
 });
 
+test('a secret read with the line break of its file still verifies a delivery', () => {
+    const raw = payload('legacy_webhook_charge');
+
+    for (const secret of [`${SECRET}\n`, `${SECRET}\r\n`, ` ${SECRET} `]) {
+        assert.equal(Webhook.constructEvent(raw, Webhook.signatureHeader(raw, SECRET), secret).type, 'charge.paid');
+        assert.equal(Webhook.signatureHeader(raw, secret, 1790000000), Webhook.signatureHeader(raw, SECRET, 1790000000));
+    }
+});
+
 test('other deliveries have no challenge to answer', () => {
     const event = signed('legacy_webhook_charge');
 

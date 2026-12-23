@@ -40,7 +40,7 @@ export interface RequestOptions {
      * a repeat of apiKeys.update() or members.update() throws the same, meaning the change was made, while apiKeys.revoke() and
      * members.remove() return normally.
      */
-    idempotencyKey?: string;
+    idempotencyKey?: string | null;
 }
 
 /** Which page of a list to fetch. */

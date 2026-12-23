@@ -880,7 +880,7 @@ page.hasMore();
 const next = await page.nextPage(); // null on the last page
 ```
 
-`iterator()` walks every page, fetching each one as it is reached:
+`iterator()` walks every page, fetching each one as it is reached. When objects leave the list meanwhile, as when you archive the active payment links it gives you, those after them move onto a page already read and are passed over, so collect the list before changing what it filters by:
 
 ```js
 for await (const charge of velirapay.charges.iterator({ status: 'paid' })) {

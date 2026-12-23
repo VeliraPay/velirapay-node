@@ -269,6 +269,19 @@ test('payout addresses are listed, set and removed', async () => {
     assert.equal(http.lastRequest().method, 'DELETE');
 });
 
+test('a day the activity log would ignore is refused before anything is sent', async () => {
+    const http = new MockFetch().json({ data: [], meta: { current_page: 1, last_page: 1 } });
+
+    for (const from of ['2026-11-01T00:00:00.000Z', '2026-02-30', '01/11/2026', new Date(0) as unknown as string]) {
+        await assert.rejects(client(http).activity.list({ from }), { name: 'InvalidArgumentError', message: /takes a day written as YYYY-MM-DD/ });
+    }
+
+    assert.equal(http.requests.length, 0);
+
+    await client(http).activity.list({ from: '2026-11-01', to: '2028-02-29' });
+    assert.deepEqual(queryOf(http.lastRequest()), { from: '2026-11-01', to: '2028-02-29' });
+});
+
 test('the activity log is listed with its filters', async () => {
     const http = new MockFetch().json({
         data: [{ id: '5', object: 'activity', action: 'api_key.created', description: 'Created an API key', actor: 'API key "Bot"', subject: 'Shop', properties: { prefix: 'vp_live_aaaa' }, ip_address: '203.0.113.7', mode: 'live', created_at: '2026-11-06T09:00:00.000000Z' }],

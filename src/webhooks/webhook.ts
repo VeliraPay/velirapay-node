@@ -103,7 +103,8 @@ export class Webhook {
             throw new SignatureVerificationError(`The signature is ${age} seconds away from now, more than the ${tolerance} allowed.`);
         }
 
-        const expected = Buffer.from(sign(payload, secret, timestamp), 'utf8');
+        // The line break of a file or a mounted secret it was read from is no part of a secret.
+        const expected = Buffer.from(sign(payload, secret.trim(), timestamp), 'utf8');
 
         for (const signature of signatures) {
             const given = Buffer.from(signature, 'utf8');
@@ -118,7 +119,7 @@ export class Webhook {
 
     /** Build the signature header VeliraPay would send with a payload, to test a webhook handler. */
     static signatureHeader(payload: WebhookPayload, secret: string, timestamp: number = Math.floor(Date.now() / 1000)): string {
-        return `t=${timestamp},v1=${sign(payload, secret, String(timestamp))}`;
+        return `t=${timestamp},v1=${sign(payload, secret.trim(), String(timestamp))}`;
     }
 }
 
