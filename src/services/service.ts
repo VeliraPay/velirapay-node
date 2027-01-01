@@ -148,8 +148,8 @@ export function path(format: string, ...ids: string[]): string {
             throw new InvalidArgumentError(`The id in ${format.replace(/%s/g, '{id}')} cannot be empty.`);
         }
 
-        // Fetch would read these as the current and parent path, and send the request elsewhere.
-        if (id === '.' || id === '..') {
+        // Fetch reads "." and ".." as steps along the path, and the API an escaped slash as a plain one: either would reach another endpoint.
+        if (id === '.' || id === '..' || id.includes('/')) {
             throw new InvalidArgumentError(`The id in ${format.replace(/%s/g, '{id}')} cannot be "${id}".`);
         }
 

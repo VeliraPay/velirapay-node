@@ -2,6 +2,14 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Fixed: an id that holds a slash is refused before anything is sent. The API reads an escaped slash as a plain one, so `charges.cancel('{charge}/refund-requests/{id}')` canceled the charge's refund request instead of a charge.
+- Fixed: an API key with spaces or a line break around it, as one read from a file or a mounted secret has, is used without them. The client refused it before.
+- The README and doc comments say that rotating a webhook secret again after a lost answer is safe: the secret your receiver holds keeps signing until its own day is over, counted from the lost rotation. They said it stopped at once.
+- The README and doc comments say that taking an admin's role away, or removing an admin, gives the account's webhook endpoints a new signing secret, in live and test mode, the old one signing for a day: give each receiver its new secret within that day.
+- The README says that the account is changed under the API's snake_case names, where it said in the shape it is read in, which is camelCase. The API ignores a name it does not know, so a `successMessage` passed back changed nothing.
+
 ## 0.2.18 - 2026-12-23
 
 - Fixed: a webhook signing secret with spaces or a line break around it, as one read from a file or a mounted secret has, is used without them. Every genuine delivery was refused before, which after a rotation went unnoticed until the endpoint was switched off.

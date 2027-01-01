@@ -56,9 +56,9 @@ export class WebhookEndpointService extends Service {
      * Replace the endpoint's signing secret. The answer carries the new one, shown this once; the old one keeps signing for a day, until previousSecretExpiresAt.
      *
      * The answer is never kept for the idempotency key, so when it is lost, the library's retry or a repeat throws a ConflictError whose
-     * wasReplayed() is true: the secret was rotated, but the new one cannot be shown again. The secret your receiver holds keeps
-     * verifying for a day as the previous one. Rotating again makes the lost secret the previous one and drops the one you hold at once,
-     * so only rotate again, with a fresh idempotency key, when you can deploy the new secret straight away; deliveries that fail meanwhile are retried.
+     * wasReplayed() is true: the secret was rotated, but the new one cannot be shown again. Rotate again, with a
+     * fresh idempotency key, to get one you can read. The secret your receiver holds keeps signing until its own day is over, counted from
+     * the lost rotation, so deploy the new one within that time; previousSecretExpiresAt then says when the lost one stops.
      */
     async rotateSecret(id: string, options?: RequestOptions): Promise<WebhookEndpoint> {
         return endpoint(await this.respond('POST', path('/v1/webhook-endpoints/%s/secret', id), undefined, options));

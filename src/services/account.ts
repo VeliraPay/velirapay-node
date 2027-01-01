@@ -10,7 +10,7 @@ export class AccountService extends Service {
         return account(await this.respond('GET', '/v1/account'));
     }
 
-    /** Change the account's name, public profile, checkout and invoice settings or business details, in the shape retrieve() reads; null clears a field. Needs account:write. */
+    /** Change the account's name, public profile, checkout and invoice settings or business details, under the API's snake_case names rather than the camelCase ones an Account is read with; null clears a field. Needs account:write. */
     async update(params: AccountUpdateParams, options?: RequestOptions): Promise<Account> {
         return account(await this.respond('PATCH', '/v1/account', params, options));
     }

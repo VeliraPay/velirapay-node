@@ -348,9 +348,19 @@ test('editing exported fields leaves the original charge intact', async () => {
 test('ids are escaped into paths', async () => {
     const http = new MockFetch().json({ data: fixture('legacy_charge') });
 
-    await client(http).charges.retrieve('../account');
+    await client(http).charges.retrieve('k3v 9x?#\\');
 
-    assert.equal(pathOf(http.lastRequest()), '/v1/charges/..%2Faccount');
+    assert.equal(pathOf(http.lastRequest()), '/v1/charges/k3v%209x%3F%23%5C');
+});
+
+test('an id holding a slash is refused, since it would reach another endpoint', async () => {
+    const http = new MockFetch();
+
+    for (const id of ['k3v9x2m7q8wz/refund-requests/r5t8', '../account', 'k3v9x2m7q8wz/']) {
+        await assert.rejects(client(http).charges.cancel(id), { name: 'InvalidArgumentError', message: `The id in /v1/charges/{id}/cancel cannot be "${id}".` });
+    }
+
+    assert.equal(http.requests.length, 0);
 });
 
 test('an empty id is refused before a request is sent', async () => {

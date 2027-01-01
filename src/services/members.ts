@@ -18,6 +18,9 @@ export class MemberService extends Service {
     /**
      * Give a member another role: admin, finance, support or viewer, as the MemberRole values name them. An owner is never changed this way.
      *
+     * Taking the admin role away also gives every webhook endpoint of the account, in live and test mode, a new signing secret. The old one
+     * keeps signing for a day, and the owners and admins are emailed which endpoints got one, so give each receiver its new secret within that day.
+     *
      * The API keeps no answer to repeat, since who may make the change is decided on every request, so a retry after a lost answer, or a
      * repeat under the same idempotency key, throws a ConflictError whose wasReplayed() is true. The role was changed then: read the member
      * again with list() rather than repeating the change.
@@ -28,6 +31,10 @@ export class MemberService extends Service {
 
     /**
      * Remove a member, which also revokes the API keys that act for them, switches off the webhook endpoints they added and withdraws the invitations they sent. An owner is never removed this way.
+     *
+     * Removing an admin also gives every other webhook endpoint of the account, in live and test mode, a new signing secret. The old one
+     * keeps signing for a day, and the owners and admins are emailed which endpoints got one, so give each receiver its new secret within that day.
+     *
      * The API keeps no answer to repeat, so a retry after a lost answer, or a repeat under the same idempotency key, is answered with a replayed
      * conflict saying the member was removed, and this returns normally.
      */

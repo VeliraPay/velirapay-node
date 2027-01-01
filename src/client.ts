@@ -105,6 +105,9 @@ export class VeliraPayClient {
             throw new InvalidArgumentError('A VeliraPay API key is required. Create one in the dashboard under Developers > API keys.');
         }
 
+        // A key read from a file or a mounted secret usually ends with a line break.
+        apiKey = apiKey.trim();
+
         const mode = Object.values(Mode).find((candidate) => apiKey.startsWith(`vp_${candidate}_`));
 
         if (mode === undefined) {

@@ -590,7 +590,7 @@ Where a framework hands you a Fetch API `Request`, as Next.js route handlers do,
 Some things to know:
 
 - **Answer the verification challenge.** When an endpoint is added, or its URL changes, VeliraPay sends it a signed `webhook.verification` delivery and sends it nothing else until it answers with HTTP 200 and the challenge, as `event.challengeResponse()` gives it. Endpoint URLs must use `https://`.
-- **A second signature for a day after a rotation.** For a day after you rotate the signing secret, the `X-VeliraPay-Signature` header carries a `v1` made with the old secret too, so a receiver that still has the old one keeps working. `constructEvent()` accepts a delivery whichever `v1` matches.
+- **A second signature for a day after a rotation.** For a day after you rotate the signing secret, the `X-VeliraPay-Signature` header carries a `v1` made with the old secret too, so a receiver that still has the old one keeps working. Rotate more than once in a day and each replaced secret keeps signing until its own day is over. `constructEvent()` accepts a delivery whichever `v1` matches.
 - **Signatures expire.** A signature more than 5 minutes from the current time is rejected, which stops an intercepted delivery from being replayed. Change the limit with the `tolerance` argument, in seconds; `0` turns the age check off. A `tolerance` of `null` keeps the 5 minutes, as leaving it out does.
 - **Answer quickly.** A delivery counts as delivered when your endpoint answers with a 2xx status within 15 seconds, so queue slow work. Redirects are not followed, so a 3xx counts as a failure: give the endpoint's final URL.
 - **VeliraPay makes up to 14 attempts per delivery.** After the first attempt, retries follow in 1 minute, 5 minutes, 30 minutes, 1 hour, 2 hours, 4 hours and 8 hours, then every 10 hours. A test event gets one attempt, even on a paused endpoint.
@@ -686,7 +686,7 @@ An account can have 10 endpoints in each mode, at most 3 of them on one host; on
 **When the answer that carries a secret is lost.** The API never keeps the answers of `create()` and `rotateSecret()`, since they carry a secret it shows once. If one is lost on the way, a repeat with the same idempotency key, which is what the library's own [retry](#retries-and-idempotency) sends, throws a `ConflictError` whose `wasReplayed()` is `true`: the endpoint was added, or its secret rotated, but the secret cannot be shown again.
 
 - After `create()`, find the endpoint with `list()` and call `rotateSecret()`, since nothing relies on its first secret yet, or `delete()` it and add it again.
-- After `rotateSecret()`, the secret your receiver holds keeps verifying for a day, as the previous one. Rotating again makes the lost secret the previous one and drops the one you hold at once, so only rotate again, with a fresh idempotency key, when you can deploy the new secret straight away. Deliveries that fail in between are retried.
+- After `rotateSecret()`, rotate again with a fresh idempotency key to get a secret you can read. The one your receiver holds keeps signing until its own day is over, counted from the lost rotation, so deploy the new one within that time. `previousSecretExpiresAt` then says when the lost one stops.
 
 ## Your account
 
@@ -724,7 +724,7 @@ Every business field is `null` until it is filled in. `type`, `industry` and `mo
 
 The plan is on the account too: `account.plan` (`"free"` or `"pro"`), `account.feePercent`, the share of each payment kept as the fee, and `account.proEndsAt`, with `account.isPro()`.
 
-A key with the sensitive `account:write` or `payment_settings:write` permission can change the account, in the shape it is read in, with `null` to clear a field:
+A key with the sensitive `account:write` or `payment_settings:write` permission can change the account, under the API's snake_case names, with `null` to clear a field. `account.checkout`, `account.invoices` and `account.business` are read in camelCase, and the API ignores names it does not know, so write `success_message` rather than passing `successMessage` back:
 
 ```js
 import { CheckoutAppearance, CheckoutLocale } from 'velirapay';
@@ -800,6 +800,8 @@ await velirapay.members.remove('3'); // also revokes the API keys that act for t
 Owners and admins run everything. Finance creates charges, invoices, payment links and coupons, accepts short and late payments, records refunds and sees payouts; support looks up charges and customers, emails payment pages and invoices again and cancels charges; a viewer sees payments and payouts and changes nothing.
 
 `members:read` and `members:write` are sensitive. The role that counts is that of the member the key acts for, whoever made it or last gave it a sensitive permission: an owner's or an admin's key invites people and cancels invitations, and only an owner's key changes a role or removes a member. Owners are never changed or removed this way and nobody is made one, so `MemberRole.Owner` only appears in answers: invitations and role changes take an `AssignableMemberRole`. A `ConflictError` whose `wasReplayed()` is `true` from `update()` means the role was changed: see [API keys](#api-keys).
+
+Taking an admin's role away gives every webhook endpoint of the account, in live and test mode, a new signing secret, and removing an admin does so for every endpoint they did not set up. The old secrets keep signing for a day, and the owners and admins are emailed which endpoints got a new one, which the answer does not say: give each receiver its new secret, from the dashboard, within that day.
 
 ## API keys
 

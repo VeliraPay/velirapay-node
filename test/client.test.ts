@@ -40,8 +40,22 @@ test('a key that does not start with a mode is rejected', () => {
     }
 });
 
-test('a key with a space or a line break is rejected without repeating it', () => {
-    assert.throws(() => new VeliraPayClient('vp_test_secret\n'), (error: unknown) => error instanceof InvalidArgumentError && !error.message.includes('secret'));
+test('a key with a space or a line break inside it is rejected without repeating it', () => {
+    for (const apiKey of ['vp_test_sec ret', 'vp_test_sec\nret', 'vp_test_secret\nvp_test_secret\n']) {
+        assert.throws(() => new VeliraPayClient(apiKey), (error: unknown) => error instanceof InvalidArgumentError && !error.message.includes('sec'));
+    }
+});
+
+test('a key read with whitespace around it is sent without it', async () => {
+    for (const apiKey of ['vp_live_secret\n', ' vp_live_secret\r\n']) {
+        const http = new MockFetch().json(fixture('legacy_account'));
+        const velirapay = client(http, apiKey);
+
+        await velirapay.account.retrieve();
+
+        assert.equal(http.lastRequest().headers.get('Authorization'), 'Bearer vp_live_secret');
+        assert.equal(velirapay.mode(), Mode.Live);
+    }
 });
 
 test('impossible options are rejected', () => {

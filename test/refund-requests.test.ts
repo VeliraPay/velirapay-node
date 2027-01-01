@@ -218,9 +218,9 @@ test("both ids are escaped into a refund request's path, and an empty one is ref
     const http = new MockFetch().json({ data: fixture('refund_request') });
     const velirapay = client(http);
 
-    await velirapay.charges.retrieveRefundRequest('../account', 'r5/t8');
+    await velirapay.charges.retrieveRefundRequest('k3v9 x2m7', 'r5?t8');
 
-    assert.equal(pathOf(http.lastRequest()), '/v1/charges/..%2Faccount/refund-requests/r5%2Ft8');
+    assert.equal(pathOf(http.lastRequest()), '/v1/charges/k3v9%20x2m7/refund-requests/r5%3Ft8');
 
     await assert.rejects(velirapay.charges.cancelRefund('k3v9x2m7q8wz', ''), (error: unknown) => error instanceof InvalidArgumentError && error.message === 'The id in /v1/charges/{id}/refund-requests/{id}/cancel cannot be empty.');
     await assert.rejects(velirapay.charges.markRefundSent('k3v9x2m7q8wz', '..', { txid: 'e4b2a1c3d5f6' }), InvalidArgumentError);
