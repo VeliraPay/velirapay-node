@@ -2,7 +2,7 @@
 
 All notable changes to this library are documented here. It follows [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 0.2.19 - 2027-01-01
 
 - Fixed: an id that holds a slash is refused before anything is sent. The API reads an escaped slash as a plain one, so `charges.cancel('{charge}/refund-requests/{id}')` canceled the charge's refund request instead of a charge.
 - Fixed: an API key with spaces or a line break around it, as one read from a file or a mounted secret has, is used without them. The client refused it before.
